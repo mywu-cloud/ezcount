@@ -26,7 +26,7 @@
   - 資料表：companies、users、roles、role_permissions、user_company_roles、licenses、audit_log（見 `03-data-model.md`）。
   - 種子資料：7 個預設角色與權限矩陣（見 `05-ui-spec.md`）。
   - 驗收：可經 API 建立公司與使用者；試用版建立第 2 家公司、第 4 位使用者被拒（402，code 分別為 `TRIAL_COMPANY_LIMIT`、`TRIAL_USER_LIMIT`）。
-- [ ] **A4 登入與帳號安全**（5 天，相依 A3）
+- [x] **A4 登入與帳號安全**（5 天，相依 A3）
   - Argon2id、錯誤 5 次鎖定 15 分鐘、TOTP 選用、首次登入強制改密碼、存取／更新權杖。
   - 驗收：對應單元測試與 API 測試通過。
 - [ ] **A5 權限中介層**（5 天，相依 A3）
