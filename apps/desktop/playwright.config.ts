@@ -44,7 +44,7 @@ export default defineConfig({
       },
     },
     {
-      command: "pnpm exec vite --port 1420 --strictPort",
+      command: "pnpm exec vite --host 127.0.0.1 --port 1420 --strictPort",
       url: "http://127.0.0.1:1420",
       timeout: 120_000,
       reuseExistingServer: false,
