@@ -18,7 +18,7 @@
   - 建立 `apps/desktop`（Tauri 2 + React + TS + Vite）、`server/`（.NET 方案：Api、Core、Data、tests）。
   - GitHub Actions：Windows 與 macOS 各跑一次 build + test。
   - 驗收：`pnpm tauri dev` 開啟主視窗；`dotnet test` 通過；CI 綠燈。
-- [ ] **A2 sidecar 與安裝檔**（6 天，相依 A1）
+- [x] **A2 sidecar 與安裝檔**（6 天，相依 A1）
   - API 以 self-contained 發佈，作為 Tauri sidecar 啟動；只聽 127.0.0.1 隨機埠，一次性權杖經 stdout 交給前端。
   - 產出 Windows MSI、macOS DMG（簽章與公證流程寫成 CI 步驟，憑證以 secrets 提供，沒有憑證時跳過）。
   - 驗收：安裝後開啟可看到 API 健康檢查成功；關閉視窗後 API 程序結束。
