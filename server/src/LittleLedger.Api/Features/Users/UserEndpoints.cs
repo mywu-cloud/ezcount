@@ -1,18 +1,18 @@
 using System.Text.RegularExpressions;
 using LittleLedger.Api.Infrastructure;
+using System.Security.Claims;
 using LittleLedger.Api.Security;
 using LittleLedger.Core.Domain;
+using LittleLedger.Core.Security;
 using LittleLedger.Core.Trial;
 using LittleLedger.Data.SystemDb;
 using Microsoft.EntityFrameworkCore;
 
 namespace LittleLedger.Api.Features.Users;
 
-// Authentication (A4) and the system.update permission check (A5) are added by later tasks.
+// Requires a signed-in user; the system.update permission check is added in A5.
 public static partial class UserEndpoints
 {
-    public const int MinPasswordLength = 8;
-
     public static IEndpointRouteBuilder MapUserEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/users").WithTags("Users");
@@ -44,15 +44,8 @@ public static partial class UserEndpoints
         return Results.Ok(UserDto.From(user));
     }
 
-    private static async Task<IResult> CreateAsync(
-        CreateUserInput input,
-        SystemDbContext db,
-        AuditWriter audit,
-        IEditionProvider editions,
-        IPasswordHasher hasher,
-        TimeProvider clock,
-        HttpResponse response,
-        CancellationToken ct)
+    /// <summary>Shared by POST /users and the setup wizard's first administrator.</summary>
+    internal static (string Username, string? Email) ValidateNewUser(CreateUserInput input)
     {
         var username = input.Username?.Trim() ?? "";
         var v = new Validator()
@@ -61,13 +54,26 @@ public static partial class UserEndpoints
             .Optional(input.Email, "email", "電子郵件", 200);
         var email = Validator.Clean(input.Email);
         v.Check(email is null || EmailPattern().IsMatch(email), "email", "電子郵件格式不正確，例如 name@example.com。");
-        var password = input.Password ?? "";
-        v.Check(password.Length >= MinPasswordLength, "password", $"初始密碼至少 {MinPasswordLength} 個字元。")
-         .Check(!string.Equals(password, username, StringComparison.OrdinalIgnoreCase), "password", "密碼不可與登入帳號相同。");
+        foreach (var problem in AccountPolicy.CheckPassword(username, input.Password)) v.Add("password", problem);
         v.ThrowIfInvalid();
+        return (username, email);
+    }
+
+    private static async Task<IResult> CreateAsync(
+        CreateUserInput input,
+        ClaimsPrincipal principal,
+        SystemDbContext db,
+        AuditWriter audit,
+        IEditionProvider editions,
+        IPasswordHasher hasher,
+        TimeProvider clock,
+        HttpResponse response,
+        CancellationToken ct)
+    {
+        var (username, email) = ValidateNewUser(input);
 
         // Hash outside the write transaction: Argon2id is deliberately slow.
-        var passwordHash = hasher.Hash(password);
+        var passwordHash = hasher.Hash(input.Password!);
         var edition = await editions.GetCurrentEditionAsync(ct);
 
         var user = await db.InWriteTransactionAsync(async () =>
@@ -88,14 +94,16 @@ public static partial class UserEndpoints
                 DisplayName = input.DisplayName!.Trim(),
                 Email = email,
                 PasswordHash = passwordHash,
-                MustChangePassword = true,
+                MustChangePassword = true, // temporary password set by an administrator
                 Status = UserStatus.Active,
                 CreatedAt = now,
+                CreatedBy = principal.UserId(),
                 UpdatedAt = now,
+                UpdatedBy = principal.UserId(),
             };
             db.Users.Add(entity);
             await db.SaveChangesAsync(ct);
-            await audit.AppendAsync("create", "user", entity.Id.ToString(), null, UserDto.From(entity), ct: ct);
+            await audit.AppendAsync("create", "user", entity.Id.ToString(), null, UserDto.From(entity), userId: principal.UserId(), ct: ct);
             return entity;
         }, ct);
 
@@ -106,6 +114,7 @@ public static partial class UserEndpoints
     private static async Task<IResult> UpdateAsync(
         Guid id,
         UpdateUserInput input,
+        ClaimsPrincipal principal,
         SystemDbContext db,
         AuditWriter audit,
         TimeProvider clock,
@@ -134,9 +143,10 @@ public static partial class UserEndpoints
             entity.Status = input.Status!.Value;
             entity.ExpiresAt = input.ExpiresAt;
             entity.UpdatedAt = clock.GetUtcNow();
+            entity.UpdatedBy = principal.UserId();
             entity.Version++;
             await db.SaveChangesAsync(ct);
-            await audit.AppendAsync("update", "user", id.ToString(), before, UserDto.From(entity), ct: ct);
+            await audit.AppendAsync("update", "user", id.ToString(), before, UserDto.From(entity), userId: principal.UserId(), ct: ct);
             return entity;
         }, ct);
 
@@ -152,6 +162,7 @@ public static partial class UserEndpoints
         Guid id,
         Guid cid,
         CompanyRoleInput input,
+        ClaimsPrincipal principal,
         SystemDbContext db,
         AuditWriter audit,
         TimeProvider clock,
@@ -177,7 +188,7 @@ public static partial class UserEndpoints
             CompanyRoleDto? before = null;
             if (entity is null)
             {
-                entity = new UserCompanyRole { UserId = id, CompanyId = cid, CreatedAt = now };
+                entity = new UserCompanyRole { UserId = id, CompanyId = cid, CreatedAt = now, CreatedBy = principal.UserId() };
                 db.UserCompanyRoles.Add(entity);
             }
             else
@@ -193,9 +204,10 @@ public static partial class UserEndpoints
             entity.ApproveLimit = input.ApproveLimit;
             entity.CanViewSensitive = input.CanViewSensitive ?? false;
             entity.UpdatedAt = now;
+            entity.UpdatedBy = principal.UserId();
             await db.SaveChangesAsync(ct);
             await audit.AppendAsync(before is null ? "create" : "update", "user_company_role", $"{id}/{cid}",
-                before, CompanyRoleDto.From(entity), companyId: cid, ct: ct);
+                before, CompanyRoleDto.From(entity), companyId: cid, userId: principal.UserId(), ct: ct);
             return entity;
         }, ct);
 

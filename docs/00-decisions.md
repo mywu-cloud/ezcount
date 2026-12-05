@@ -54,3 +54,11 @@
 - 2026-12-05｜A3：一位使用者在同一家公司可否有多個角色｜不行。`user_company_roles` 主鍵為 (user_id, company_id)，每家公司一個角色。
 - 2026-12-05｜A3：稽核日誌何時開始寫｜守則第 5 條要求每次新增修改都要記，所以 A3 已寫入雜湊鏈並以觸發器禁止 UPDATE／DELETE；A6 補 `GET /audit-log/verify` 與查詢。登入前 `user_id` 為空，`device` 暫為 API 主機的電腦名稱。
 - 2026-12-05｜A3：帳套檔與系統庫加密｜`companies.db_location` 先填 `books/{id}.llbook`，檔案由後續任務建立（SQLCipher）。規格只要求帳套檔加密，`system.db` 暫不加密，待確認。
+- 2026-12-05｜A4：存取權杖用 JWT 還是不透明權杖？｜不透明亂數權杖＋`auth_sessions` 表（只存雜湊）。每次請求查表，登出、停用、改密碼、強制登出（`session.revoked`）可立即生效，符合「每次請求重新檢查」。
+- 2026-12-05｜A4：更新權杖怎麼換發｜每次 refresh 同時換新存取與更新權杖；8 小時從登入起算，不因換發延長。重送已換掉的舊更新權杖視為被盜用，整個 session 作廢並寫稽核。
+- 2026-12-05｜A4：精靈第 2 步「建立系統管理員」時還沒有人能登入｜新增 `GET /setup/status`、`POST /setup/admin`，只在系統沒有任何使用者時可用（之後回 409 `SETUP_COMPLETED`），建立後直接登入；此帳號密碼由本人設定，不強制改密碼。建立公司的人自動被指派為該公司的「系統管理員」。
+- 2026-12-05｜A4：規格未列的登入錯誤碼｜401 `INVALID_CREDENTIALS`（帳號不存在與密碼錯誤回同樣訊息，避免探測帳號）、423 `ACCOUNT_LOCKED`、403 `ACCOUNT_DISABLED`／`ACCOUNT_EXPIRED`（只在密碼正確後才揭露）、403 `PASSWORD_CHANGE_REQUIRED`、401 `INVALID_TOTP`、401 `TOTP_CHALLENGE_EXPIRED`。
+- 2026-12-05｜A4：哪些失敗算入 5 次鎖定｜密碼錯、TOTP 錯、變更密碼時目前密碼錯都算；登入成功歸零；鎖定期間的嘗試不再計數也不延長鎖定。
+- 2026-12-05｜A4：TOTP 啟用流程端點規格未列｜新增 `POST /auth/totp/setup`（回金鑰與 otpauth URI）、`/auth/totp/enable`（輸入一次驗證碼確認）、`/auth/totp/disable`（需輸入密碼）。登入第二步的挑戰與防重放狀態放在記憶體，API 重啟後需重新輸入帳密。
+- 2026-12-05｜A4：管理員重設他人密碼、提前解除鎖定｜規格沒有對應端點，A4 未實作；忘記密碼目前無法處理。建議 A5 加 `POST /users/{id}/reset-password`（設臨時密碼並強制改密碼）與解除鎖定，需 `system.update`。
+- 2026-12-05｜A4：欄位加密金鑰放哪裡｜暫放資料夾 `keys/field.key`（權限 600）。它只防「單獨外流資料庫檔」；A9 備份要決定是否連金鑰一起備份，日後可改存 OS 金鑰圈（Windows DPAPI／macOS Keychain）。

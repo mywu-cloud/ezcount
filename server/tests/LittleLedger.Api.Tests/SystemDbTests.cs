@@ -9,14 +9,18 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LittleLedger.Api.Tests;
 
-public class SystemDbTests : IDisposable
+public class SystemDbTests : IAsyncLifetime
 {
     private readonly ApiFactory _factory = new();
-    private readonly HttpClient _client;
+    private HttpClient _client = null!;
 
-    public SystemDbTests() => _client = _factory.CreateClient();
+    public async Task InitializeAsync() => _client = await _factory.CreateAdminClientAsync();
 
-    public void Dispose() => _factory.Dispose();
+    public Task DisposeAsync()
+    {
+        _factory.Dispose();
+        return Task.CompletedTask;
+    }
 
     private SystemDbContext Db(IServiceScope scope) => scope.ServiceProvider.GetRequiredService<SystemDbContext>();
 
@@ -72,8 +76,12 @@ public class SystemDbTests : IDisposable
 
         using var scope = _factory.Services.CreateScope();
         var log = await Db(scope).AuditLog.OrderBy(x => x.Id).ToListAsync();
-        Assert.Equal(["company", "user", "user_company_role"], log.Select(x => x.Entity));
-        Assert.All(log, x => Assert.Equal("create", x.Action));
+        Assert.Equal(
+            ["create user", "login user", "create company", "create user_company_role", "create user", "create user_company_role"],
+            log.Select(x => $"{x.Action} {x.Entity}"));
+        var adminId = log[0].UserId;
+        Assert.NotNull(adminId);
+        Assert.All(log, x => Assert.Equal(adminId, x.UserId));
         Assert.DoesNotContain(log, x => (x.After ?? "").Contains("argon2", StringComparison.OrdinalIgnoreCase));
 
         var prev = AuditHash.Genesis;
@@ -94,21 +102,25 @@ public class SystemDbTests : IDisposable
 
         using var scope = _factory.Services.CreateScope();
         var db = Db(scope);
+        var count = await db.AuditLog.CountAsync();
         var update = await Assert.ThrowsAsync<SqliteException>(() =>
             db.Database.ExecuteSqlRawAsync("UPDATE audit_log SET action = 'x';"));
         Assert.Contains("append-only", update.Message);
         await Assert.ThrowsAsync<SqliteException>(() => db.Database.ExecuteSqlRawAsync("DELETE FROM audit_log;"));
-        Assert.Equal(1, await db.AuditLog.CountAsync());
+        Assert.Equal(count, await db.AuditLog.CountAsync());
     }
 
     [Fact]
     public async Task Failed_requests_leave_no_audit_entry()
     {
         await _client.PostOkAsync("/api/v1/companies", TestData.Company());
-        await _client.PostAsJsonAsync("/api/v1/companies", TestData.Company("第二家", "04595257"), ApiFactory.Json); // 402
-
         using var scope = _factory.Services.CreateScope();
-        Assert.Equal(1, await Db(scope).AuditLog.CountAsync());
+        var before = await Db(scope).AuditLog.CountAsync();
+
+        var response = await _client.PostAsJsonAsync("/api/v1/companies", TestData.Company("第二家", "04595257"), ApiFactory.Json);
+
+        Assert.Equal(System.Net.HttpStatusCode.PaymentRequired, response.StatusCode);
+        Assert.Equal(before, await Db(scope).AuditLog.CountAsync());
         Assert.Equal(1, await Db(scope).Companies.CountAsync());
     }
 }

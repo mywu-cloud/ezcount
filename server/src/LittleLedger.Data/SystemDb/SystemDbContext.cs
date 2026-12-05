@@ -17,6 +17,7 @@ public sealed class SystemDbContext(DbContextOptions<SystemDbContext> options) :
     public DbSet<UserCompanyRole> UserCompanyRoles => Set<UserCompanyRole>();
     public DbSet<License> Licenses => Set<License>();
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
+    public DbSet<AuthSession> AuthSessions => Set<AuthSession>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -106,6 +107,21 @@ public sealed class SystemDbContext(DbContextOptions<SystemDbContext> options) :
             e.Property(x => x.Hash).HasMaxLength(64).IsFixedLength();
             e.HasIndex(x => new { x.Entity, x.EntityId });
             e.HasIndex(x => x.At);
+        });
+
+        b.Entity<AuthSession>(e =>
+        {
+            e.ToTable("auth_sessions");
+            e.Property(x => x.AccessTokenHash).HasMaxLength(64).IsFixedLength();
+            e.Property(x => x.RefreshTokenHash).HasMaxLength(64).IsFixedLength();
+            e.Property(x => x.PreviousRefreshTokenHash).HasMaxLength(64).IsFixedLength();
+            e.Property(x => x.Device).HasMaxLength(100);
+            e.Property(x => x.RevokedReason).HasMaxLength(50);
+            e.HasIndex(x => x.AccessTokenHash).IsUnique();
+            e.HasIndex(x => x.RefreshTokenHash).IsUnique();
+            e.HasIndex(x => x.PreviousRefreshTokenHash);
+            e.HasIndex(x => x.UserId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
         });
 
         ApplySnakeCaseNames(b);

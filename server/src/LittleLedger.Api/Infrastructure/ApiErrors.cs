@@ -35,6 +35,38 @@ public static class ApiErrors
         new(StatusCodes.Status428PreconditionRequired, "IF_MATCH_REQUIRED", "缺少版本資訊",
             "修改資料時必須附上 If-Match 版本標頭。請重新載入資料後再存檔。");
 
+    public static ApiException InvalidCredentials() =>
+        new(StatusCodes.Status401Unauthorized, "INVALID_CREDENTIALS", "帳號或密碼錯誤",
+            "請確認帳號與密碼（密碼區分大小寫）後再試。連續輸入錯誤 5 次，帳號會鎖定 15 分鐘。");
+
+    public static ApiException AccountLocked(DateTimeOffset lockedUntil, DateTimeOffset now)
+    {
+        var minutes = Math.Max(1, (int)Math.Ceiling((lockedUntil - now).TotalMinutes));
+        return new(StatusCodes.Status423Locked, "ACCOUNT_LOCKED", "帳號已暫時鎖定",
+            $"因連續輸入錯誤，帳號已鎖定。請於 {minutes} 分鐘後再試。",
+            new Dictionary<string, object?> { ["lockedUntil"] = lockedUntil });
+    }
+
+    public static ApiException AccountDisabled() =>
+        new(StatusCodes.Status403Forbidden, "ACCOUNT_DISABLED", "帳號已停用", "這個帳號已被停用，請洽系統管理員。");
+
+    public static ApiException AccountExpired() =>
+        new(StatusCodes.Status403Forbidden, "ACCOUNT_EXPIRED", "帳號已到期", "這個帳號的使用期限已過，請洽系統管理員延長。");
+
+    public static ApiException InvalidTotp() =>
+        new(StatusCodes.Status401Unauthorized, "INVALID_TOTP", "驗證碼錯誤",
+            "請輸入驗證器 App 目前顯示的 6 位數字；若一直錯誤，請確認手機時間是否正確。");
+
+    public static ApiException TotpChallengeExpired() =>
+        new(StatusCodes.Status401Unauthorized, "TOTP_CHALLENGE_EXPIRED", "驗證已逾時", "請重新輸入帳號與密碼。");
+
+    public static ApiException Unauthenticated() =>
+        new(StatusCodes.Status401Unauthorized, "UNAUTHENTICATED", "尚未登入或登入已逾時", "請重新登入後再試。");
+
+    public static ApiException SetupCompleted() =>
+        new(StatusCodes.Status409Conflict, "SETUP_COMPLETED", "系統管理員已建立",
+            "系統已經有使用者，不能再以啟用精靈建立管理員。請登入後由系統管理員新增使用者。");
+
     /// <summary>Maps exceptions to application/problem+json responses.</summary>
     public static async Task HandleAsync(HttpContext context)
     {

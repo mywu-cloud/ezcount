@@ -1,4 +1,9 @@
 using LittleLedger.Api;
+using LittleLedger.Api.Features.Auth;
+using LittleLedger.Api.Features.Setup;
+using LittleLedger.Data.Security;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using LittleLedger.Api.Features.Companies;
 using LittleLedger.Api.Features.Roles;
 using LittleLedger.Api.Features.Users;
@@ -19,6 +24,14 @@ builder.Services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
 builder.Services.ConfigureHttpJsonOptions(o => JsonSetup.Configure(o.SerializerOptions));
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
 builder.Services.AddProblemDetails();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<FieldProtector>();
+builder.Services.AddScoped<SessionService>();
+builder.Services.AddAuthentication(BearerAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, BearerAuthenticationHandler>(BearerAuthenticationHandler.SchemeName, null);
+// Every endpoint requires a signed-in user unless it opts out with AllowAnonymous.
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 var app = builder.Build();
 
@@ -26,7 +39,12 @@ await app.Services.MigrateSystemDbAsync();
 
 app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = ApiErrors.HandleAsync });
 app.UseSidecar();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseMiddleware<PasswordChangeGate>();
 app.MapHealthEndpoints();
+app.MapSetupEndpoints();
+app.MapAuthEndpoints();
 app.MapCompanyEndpoints();
 app.MapUserEndpoints();
 app.MapRoleEndpoints();

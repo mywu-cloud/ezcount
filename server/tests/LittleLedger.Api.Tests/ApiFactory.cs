@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace LittleLedger.Api.Tests;
 
@@ -16,6 +17,12 @@ public class ApiFactory : WebApplicationFactory<Program>
     public string DataDirectory { get; } = Path.Combine(Path.GetTempPath(), "ll-tests-" + Guid.NewGuid().ToString("N"));
 
     public Edition Edition { get; set; } = Edition.Trial;
+
+    /// <summary>Controllable clock (lockout expiry, token lifetimes, TOTP steps).</summary>
+    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 5, 1, 0, 0, TimeSpan.Zero));
+
+    public const string AdminUsername = "admin";
+    public const string AdminPassword = "admin-pass-123";
 
     public static readonly JsonSerializerOptions Json = CreateJson();
 
@@ -33,7 +40,31 @@ public class ApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<IEditionProvider>();
             services.AddSingleton<IEditionProvider>(new FixedEditionProvider(() => Edition));
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Clock);
         });
+    }
+
+    /// <summary>Runs setup step 2 (first administrator) and returns a client signed in as that admin.</summary>
+    public async Task<HttpClient> CreateAdminClientAsync()
+    {
+        var client = CreateClient();
+        var signedIn = await client.PostOkAsync("/api/v1/setup/admin", new
+        {
+            username = AdminUsername,
+            displayName = "系統管理員",
+            password = AdminPassword,
+        });
+        client.DefaultRequestHeaders.Authorization = new("Bearer", signedIn.GetProperty("accessToken").GetString());
+        return client;
+    }
+
+    /// <summary>Client carrying the given access token.</summary>
+    public HttpClient CreateClient(string accessToken)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", accessToken);
+        return client;
     }
 
     protected override void Dispose(bool disposing)

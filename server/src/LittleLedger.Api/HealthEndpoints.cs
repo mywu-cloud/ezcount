@@ -11,7 +11,8 @@ public static class HealthEndpoints
     public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet(Path, () => Results.Ok(new HealthResponse("ok", ProductInfo.Name, ProductInfo.Version)))
-           .WithName("GetHealth");
+           .WithName("GetHealth")
+           .AllowAnonymous();
         return app;
     }
 }

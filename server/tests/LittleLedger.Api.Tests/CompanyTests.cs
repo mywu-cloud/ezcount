@@ -4,14 +4,18 @@ using LittleLedger.Core.Domain;
 
 namespace LittleLedger.Api.Tests;
 
-public class CompanyTests : IDisposable
+public class CompanyTests : IAsyncLifetime
 {
     private readonly ApiFactory _factory = new();
-    private readonly HttpClient _client;
+    private HttpClient _client = null!;
 
-    public CompanyTests() => _client = _factory.CreateClient();
+    public async Task InitializeAsync() => _client = await _factory.CreateAdminClientAsync();
 
-    public void Dispose() => _factory.Dispose();
+    public Task DisposeAsync()
+    {
+        _factory.Dispose();
+        return Task.CompletedTask;
+    }
 
     [Fact]
     public async Task Creates_a_company_as_trial_edition()
@@ -29,6 +33,28 @@ public class CompanyTests : IDisposable
 
         var list = await (await _client.GetAsync("/api/v1/companies")).ReadJsonAsync();
         Assert.Equal(1, list.GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Creator_becomes_the_company_administrator()
+    {
+        var company = await _client.PostOkAsync("/api/v1/companies", TestData.Company());
+
+        var users = await (await _client.GetAsync("/api/v1/users")).ReadJsonAsync();
+        var admin = users.EnumerateArray().Single(u => u.GetProperty("username").GetString() == ApiFactory.AdminUsername);
+        var assignment = admin.GetProperty("companies").EnumerateArray().Single();
+        Assert.Equal(company.GetProperty("id").GetGuid(), assignment.GetProperty("companyId").GetGuid());
+        Assert.Equal(LittleLedger.Core.Security.BuiltInRoles.AdministratorId, assignment.GetProperty("roleId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Requires_sign_in()
+    {
+        var anonymous = _factory.CreateClient();
+        var response = await anonymous.PostAsJsonAsync("/api/v1/companies", TestData.Company(), ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("UNAUTHENTICATED", (await response.ReadJsonAsync()).GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/v1/companies")).StatusCode);
     }
 
     [Fact]
@@ -60,8 +86,9 @@ public class CompanyTests : IDisposable
     [Fact]
     public async Task Concurrent_requests_cannot_exceed_the_trial_company_limit()
     {
+        var token = _client.DefaultRequestHeaders.Authorization!.Parameter!;
         var responses = await Task.WhenAll(Enumerable.Range(0, 6).Select(i =>
-            _factory.CreateClient().PostAsJsonAsync("/api/v1/companies", TestData.Company($"公司 {i}"), ApiFactory.Json)));
+            _factory.CreateClient(token).PostAsJsonAsync("/api/v1/companies", TestData.Company($"公司 {i}"), ApiFactory.Json)));
 
         Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Created);
         Assert.All(responses.Where(r => r.StatusCode != HttpStatusCode.Created),
@@ -110,7 +137,7 @@ public class CompanyTests : IDisposable
         await _client.PostOkAsync("/api/v1/companies", freelancer);
 
         using var other = new ApiFactory();
-        var response = await other.CreateClient().PostAsJsonAsync("/api/v1/companies", TestData.Company(taxId: null), ApiFactory.Json);
+        var response = await (await other.CreateAdminClientAsync()).PostAsJsonAsync("/api/v1/companies", TestData.Company(taxId: null), ApiFactory.Json);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.True((await response.ReadJsonAsync()).GetProperty("errors").TryGetProperty("taxId", out _));
     }

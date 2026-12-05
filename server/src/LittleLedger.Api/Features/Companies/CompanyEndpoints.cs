@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.Security.Claims;
+using LittleLedger.Api.Security;
+using LittleLedger.Core.Security;
 using LittleLedger.Api.Infrastructure;
 using LittleLedger.Core.Domain;
 using LittleLedger.Core.Trial;
@@ -9,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LittleLedger.Api.Features.Companies;
 
-// Authentication (A4) and the system.update permission check (A5) are added by later tasks.
+// Requires a signed-in user; the system.update permission check is added in A5.
 public static class CompanyEndpoints
 {
     public static IEndpointRouteBuilder MapCompanyEndpoints(this IEndpointRouteBuilder app)
@@ -38,6 +41,7 @@ public static class CompanyEndpoints
 
     private static async Task<IResult> CreateAsync(
         CompanyInput input,
+        ClaimsPrincipal principal,
         SystemDbContext db,
         AuditWriter audit,
         IEditionProvider editions,
@@ -61,12 +65,30 @@ public static class CompanyEndpoints
                 Edition = edition,
                 DbLocation = storage.CompanyBookPath(id),
                 CreatedAt = now,
+                CreatedBy = principal.UserId(),
                 UpdatedAt = now,
+                UpdatedBy = principal.UserId(),
             };
             Apply(entity, input);
             db.Companies.Add(entity);
+
+            // The creator administers the new company; otherwise nobody could manage it.
+            var creatorRole = new UserCompanyRole
+            {
+                UserId = principal.RequiredUserId(),
+                CompanyId = id,
+                RoleId = BuiltInRoles.AdministratorId,
+                CanViewSensitive = true,
+                CreatedAt = now,
+                CreatedBy = principal.UserId(),
+                UpdatedAt = now,
+                UpdatedBy = principal.UserId(),
+            };
+            db.UserCompanyRoles.Add(creatorRole);
             await db.SaveChangesAsync(ct);
-            await audit.AppendAsync("create", "company", id.ToString(), null, CompanyDto.From(entity), companyId: id, ct: ct);
+            await audit.AppendAsync("create", "company", id.ToString(), null, CompanyDto.From(entity), companyId: id, userId: principal.UserId(), ct: ct);
+            await audit.AppendAsync("create", "user_company_role", $"{creatorRole.UserId}/{id}", null,
+                Features.Users.CompanyRoleDto.From(creatorRole), companyId: id, userId: principal.UserId(), ct: ct);
             return entity;
         }, ct);
 
@@ -77,6 +99,7 @@ public static class CompanyEndpoints
     private static async Task<IResult> UpdateAsync(
         Guid cid,
         CompanyInput input,
+        ClaimsPrincipal principal,
         SystemDbContext db,
         AuditWriter audit,
         TimeProvider clock,
@@ -95,9 +118,10 @@ public static class CompanyEndpoints
             var before = CompanyDto.From(entity);
             Apply(entity, input);
             entity.UpdatedAt = clock.GetUtcNow();
+            entity.UpdatedBy = principal.UserId();
             entity.Version++;
             await db.SaveChangesAsync(ct);
-            await audit.AppendAsync("update", "company", cid.ToString(), before, CompanyDto.From(entity), companyId: cid, ct: ct);
+            await audit.AppendAsync("update", "company", cid.ToString(), before, CompanyDto.From(entity), companyId: cid, userId: principal.UserId(), ct: ct);
             return entity;
         }, ct);
 

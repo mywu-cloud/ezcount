@@ -62,6 +62,15 @@ docs/                             規格文件
 - 錯誤一律經 `ApiErrors`（`server/src/LittleLedger.Api/Infrastructure/ApiErrors.cs`）轉成 problem+json；欄位錯誤用 `Validator` 收集。
 - 寫入系統庫的動作都包在 `InWriteTransactionAsync`（SQLite `BEGIN IMMEDIATE`），試用版計數、寫入與 `AuditWriter.AppendAsync` 在同一個交易內。
 
+## 登入（A4）
+
+- 除 `GET /health`、`/setup/*`、`/auth/login`、`/auth/totp`、`/auth/refresh` 外，所有端點都要 `Authorization: Bearer <accessToken>`（預設授權政策）；不需登入的端點必須明確 `AllowAnonymous()`。
+- 權杖是不透明亂數，`auth_sessions` 只存 SHA-256；每次請求都查 session 與使用者狀態，所以登出、停用、改密碼立即生效。
+- 系統還沒有任何使用者時，`POST /setup/admin` 建立第一位系統管理員（精靈第 2 步）；建立公司的人自動成為該公司的系統管理員。
+- `must_change_password` 為真時，只有 `/auth/change-password`、`/auth/logout` 可用，其他回 403 `PASSWORD_CHANGE_REQUIRED`（`PasswordChangeGate`）。
+- 規則常數（5 次鎖 15 分鐘、15 分鐘／8 小時權杖、密碼政策）集中在 `LittleLedger.Core.Security.AccountPolicy`。
+- 敏感欄位用 `FieldProtector`（AES-256-GCM，金鑰在資料夾的 `keys/field.key`）。測試用 `ApiFactory.Clock`（FakeTimeProvider）控制時間，`CreateAdminClientAsync()` 取得已登入的管理員。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

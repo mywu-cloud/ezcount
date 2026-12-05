@@ -8,14 +8,18 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LittleLedger.Api.Tests;
 
-public class UserTests : IDisposable
+public class UserTests : IAsyncLifetime
 {
     private readonly ApiFactory _factory = new();
-    private readonly HttpClient _client;
+    private HttpClient _client = null!;
 
-    public UserTests() => _client = _factory.CreateClient();
+    public async Task InitializeAsync() => _client = await _factory.CreateAdminClientAsync();
 
-    public void Dispose() => _factory.Dispose();
+    public Task DisposeAsync()
+    {
+        _factory.Dispose();
+        return Task.CompletedTask;
+    }
 
     [Fact]
     public async Task Creates_a_user_without_exposing_secrets()
@@ -51,7 +55,8 @@ public class UserTests : IDisposable
     [Fact]
     public async Task Trial_rejects_the_fourth_user_with_402()
     {
-        foreach (var name in new[] { "amy", "bob", "cat" }) await _client.PostOkAsync("/api/v1/users", TestData.User(name));
+        // The administrator created by the setup wizard is user 1.
+        foreach (var name in new[] { "amy", "bob" }) await _client.PostOkAsync("/api/v1/users", TestData.User(name));
 
         var response = await _client.PostAsJsonAsync("/api/v1/users", TestData.User("dan"), ApiFactory.Json);
 
@@ -67,7 +72,6 @@ public class UserTests : IDisposable
     {
         var amy = await _client.PostOkAsync("/api/v1/users", TestData.User("amy"));
         await _client.PostOkAsync("/api/v1/users", TestData.User("bob"));
-        await _client.PostOkAsync("/api/v1/users", TestData.User("cat"));
 
         using var disable = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/users/{amy.GetProperty("id").GetGuid()}")
         {
@@ -130,6 +134,7 @@ public class UserTests : IDisposable
 
         var fetched = await (await _client.GetAsync($"/api/v1/users/{uid}")).ReadJsonAsync();
         Assert.Equal(BuiltInRoles.AccountantId, fetched.GetProperty("companies")[0].GetProperty("roleId").GetGuid());
+        Assert.Equal(1, fetched.GetProperty("companies").GetArrayLength());
 
         // Changing an existing assignment needs its version.
         var change = new { roleId = BuiltInRoles.AuditorId };

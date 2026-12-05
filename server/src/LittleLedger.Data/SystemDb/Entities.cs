@@ -116,3 +116,22 @@ public sealed class AuditLogEntry
     public string PrevHash { get; set; } = "";
     public string Hash { get; set; } = "";
 }
+
+/// <summary>
+/// Login session with opaque access and refresh tokens (only their SHA-256 hashes are stored).
+/// Refresh rotates both tokens; presenting a previous refresh token revokes the session.
+/// </summary>
+public sealed class AuthSession
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string AccessTokenHash { get; set; } = "";
+    public DateTimeOffset AccessExpiresAt { get; set; }
+    public string RefreshTokenHash { get; set; } = "";
+    public string? PreviousRefreshTokenHash { get; set; }
+    public DateTimeOffset RefreshExpiresAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public string Device { get; set; } = "";
+    public DateTimeOffset? RevokedAt { get; set; }
+    public string? RevokedReason { get; set; }
+}

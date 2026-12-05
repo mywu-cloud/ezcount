@@ -45,13 +45,13 @@ const body = await ok.json();
 if (body.status !== "ok") fail(`unexpected health body ${JSON.stringify(body)}`);
 console.log(`✓ health ok (${body.product} ${body.version})`);
 
-const roles = await fetch(`http://127.0.0.1:${ready.port}/api/v1/roles`, {
+const setup = await fetch(`http://127.0.0.1:${ready.port}/api/v1/setup/status`, {
   headers: { "X-LittleLedger-Token": ready.token },
 });
-if (roles.status !== 200) fail(`roles returned ${roles.status}`);
-const roleCount = (await roles.json()).length;
-if (roleCount !== 7) fail(`expected 7 built-in roles, got ${roleCount}`);
-console.log("✓ system database migrated (7 built-in roles)");
+if (setup.status !== 200) fail(`setup status returned ${setup.status}`);
+const status = await setup.json();
+if (status.needsAdmin !== true || status.edition !== "trial") fail(`unexpected setup status ${JSON.stringify(status)}`);
+console.log("✓ system database migrated (setup status: needs admin, trial)");
 
 const denied = await fetch(url);
 if (denied.status !== 401) fail(`health without token returned ${denied.status}`);
