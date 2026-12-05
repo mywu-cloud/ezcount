@@ -14,7 +14,7 @@
 
 ## A 基礎建設
 
-- [ ] **A1 專案骨架與 CI**（5 天）
+- [x] **A1 專案骨架與 CI**（5 天）
   - 建立 `apps/desktop`（Tauri 2 + React + TS + Vite）、`server/`（.NET 方案：Api、Core、Data、tests）。
   - GitHub Actions：Windows 與 macOS 各跑一次 build + test。
   - 驗收：`pnpm tauri dev` 開啟主視窗；`dotnet test` 通過；CI 綠燈。
