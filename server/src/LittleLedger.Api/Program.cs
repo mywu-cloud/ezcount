@@ -2,6 +2,7 @@ using LittleLedger.Api;
 using LittleLedger.Api.Features.Accounts;
 using LittleLedger.Api.Features.Audit;
 using LittleLedger.Api.Features.Backups;
+using LittleLedger.Api.Features.Journal;
 using LittleLedger.Api.Features.TaxParams;
 using LittleLedger.Api.Features.Auth;
 using LittleLedger.Api.Features.Setup;
@@ -63,6 +64,7 @@ app.MapAuditEndpoints();
 app.MapAccountEndpoints();
 app.MapBackupEndpoints();
 app.MapTaxParamEndpoints();
+app.MapJournalEntryEndpoints();
 
 app.Run();
 

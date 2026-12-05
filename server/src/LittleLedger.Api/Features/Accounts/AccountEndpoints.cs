@@ -220,10 +220,6 @@ public static class AccountEndpoints
             v.Add("name", $"已有名為「{name}」的明細科目，請換一個名稱。");
     }
 
-    /// <summary>
-    /// System database first, then the book (fixed order, no deadlocks). The audit entry is
-    /// written in the system transaction before the book commits, so a failed audit undoes the change.
-    /// </summary>
     private static Task<T> InBothTransactionsAsync<T>(SystemDbContext db, CompanyDbContext book, Func<Task<T>> work, CancellationToken ct) =>
-        db.InWriteTransactionAsync(() => book.InWriteTransactionAsync(work, ct), ct);
+        BookTransactions.RunAsync(db, book, work, ct);
 }

@@ -76,6 +76,16 @@ public class PermissionTests : IAsyncLifetime
     /// <summary>Every permission-protected endpoint, with a request that is otherwise valid.</summary>
     public static TheoryData<string, string> ProtectedEndpoints => new()
     {
+        { "GET", "/api/v1/companies/{cid:guid}/journal-entries" },
+        { "GET", "/api/v1/companies/{cid:guid}/journal-entries/{id:guid}" },
+        { "POST", "/api/v1/companies/{cid:guid}/journal-entries" },
+        { "PUT", "/api/v1/companies/{cid:guid}/journal-entries/{id:guid}" },
+        { "DELETE", "/api/v1/companies/{cid:guid}/journal-entries/{id:guid}" },
+        { "POST", "/api/v1/companies/{cid:guid}/journal-entries/{id:guid}/submit" },
+        { "POST", "/api/v1/companies/{cid:guid}/journal-entries/{id:guid}/return" },
+        { "POST", "/api/v1/companies/{cid:guid}/journal-entries/{id:guid}/approve" },
+        { "POST", "/api/v1/companies/{cid:guid}/journal-entries/{id:guid}/post" },
+        { "POST", "/api/v1/companies/{cid:guid}/journal-entries/{id:guid}/void" },
         { "GET", "/api/v1/companies/{cid:guid}/accounts" },
         { "POST", "/api/v1/companies/{cid:guid}/accounts" },
         { "PUT", "/api/v1/companies/{cid:guid}/accounts/{id:guid}" },
@@ -115,8 +125,9 @@ public class PermissionTests : IAsyncLifetime
     [MemberData(nameof(ProtectedEndpoints))]
     public async Task Users_without_the_permission_get_403(string method, string template)
     {
+        var requirement = ApiEndpoints().Single(e => Key(e) == $"{method} {template}").Metadata.GetMetadata<PermissionRequirement>()!;
         // 會計人員 lacks system permissions; 業務／門市 lacks general-ledger permissions.
-        var isLedger = template.Contains("/accounts", StringComparison.Ordinal);
+        var isLedger = requirement.Module == Modules.GeneralLedger;
         var (clerkId, clerk) = await SignedInUserAsync("clerk", isLedger ? BuiltInRoles.SalesId : BuiltInRoles.AccountantId);
         var url = template
             .Replace("{cid:guid}", _factory.CompanyId.ToString())
@@ -132,6 +143,9 @@ public class PermissionTests : IAsyncLifetime
             "/api/v1/roles/{id:guid}/permissions" => new { permissions = Array.Empty<object>() },
             "/api/v1/companies/{cid:guid}/accounts" => new { code = "1119", name = "測試", category = "asset" },
             "/api/v1/companies/{cid:guid}/accounts/{id:guid}" => new { code = "1119", name = "測試" },
+            "/api/v1/companies/{cid:guid}/journal-entries" or "/api/v1/companies/{cid:guid}/journal-entries/{id:guid}" =>
+                new { entryDate = "2026-12-05", entryType = "transfer", lines = Array.Empty<object>() },
+            "/api/v1/companies/{cid:guid}/journal-entries/{id:guid}/void" => new { reason = "測試" },
             "/api/v1/companies/{cid:guid}/accounts/import-template" => new { template = "company" },
             "/api/v1/companies/{cid:guid}/backup-settings" => new { password = "backup-pass-1" },
             "/api/v1/companies/{cid:guid}/backups/{id:guid}/restore" => new { confirm = true },
@@ -147,13 +161,8 @@ public class PermissionTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         var problem = await response.ReadJsonAsync();
         Assert.Equal("FORBIDDEN", problem.GetProperty("code").GetString());
-        var (permission, label) = template switch
-        {
-            _ when template.StartsWith("/api/v1/audit-log", StringComparison.Ordinal) => ("system.view", "系統管理－查詢"),
-            _ when isLedger && method == "GET" => ("gl.view", "總帳傳票－查詢"),
-            _ when isLedger => ("gl.update", "總帳傳票－修改"),
-            _ => ("system.update", "系統管理－修改"),
-        };
+        var permission = requirement.ToString();
+        var label = $"{Modules.DisplayName(requirement.Module)}－{Modules.DisplayName(requirement.Action)}";
         Assert.Equal(permission, problem.GetProperty("permission").GetString());
         Assert.Contains(label, problem.GetProperty("detail").GetString());
     }

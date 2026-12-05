@@ -42,6 +42,9 @@ public sealed class Company : Tracked
     public string? BackupKeyId { get; set; }
 
     public bool BackupScheduleEnabled { get; set; } = true;
+
+    /// <summary>職能分離: the creator of an entry may not approve it (05-ui-spec.md, default on, can be turned off).</summary>
+    public bool EnforceSeparationOfDuties { get; set; } = true;
 }
 
 public sealed class User : Tracked

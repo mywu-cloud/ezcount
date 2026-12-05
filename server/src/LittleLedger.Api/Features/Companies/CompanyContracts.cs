@@ -15,7 +15,8 @@ public sealed record CompanyInput(
     string? Phone,
     string? Address,
     short? FiscalStartMonth,
-    string? StartPeriod);
+    string? StartPeriod,
+    bool? EnforceSeparationOfDuties = null);
 
 public sealed record CompanyDto(
     Guid Id,
@@ -32,11 +33,12 @@ public sealed record CompanyDto(
     string StartPeriod,
     Edition Edition,
     Guid? SandboxOf,
+    bool EnforceSeparationOfDuties,
     int Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt)
 {
     public static CompanyDto From(Company c) => new(
         c.Id, c.Name, c.ShortName, c.TaxId, c.TaxRegNo, c.OrgType, c.VatType, c.OwnerName, c.Phone, c.Address,
-        c.FiscalStartMonth, c.StartPeriod, c.Edition, c.SandboxOf, c.Version, c.CreatedAt, c.UpdatedAt);
+        c.FiscalStartMonth, c.StartPeriod, c.Edition, c.SandboxOf, c.EnforceSeparationOfDuties, c.Version, c.CreatedAt, c.UpdatedAt);
 }

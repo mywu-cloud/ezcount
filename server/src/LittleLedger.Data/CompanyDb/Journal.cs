@@ -1,0 +1,64 @@
+using LittleLedger.Core.Accounting;
+using LittleLedger.Data.SystemDb;
+
+namespace LittleLedger.Data.CompanyDb;
+
+public enum PeriodStatus
+{
+    Open,
+    Closed,
+}
+
+/// <summary>會計期間 (one row per month once it is closed or reopened; missing = open).</summary>
+public sealed class Period
+{
+    public Guid Id { get; set; }
+    public int Year { get; set; }
+    public int Month { get; set; }
+    public PeriodStatus Status { get; set; }
+    public Guid? ClosedBy { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
+}
+
+/// <summary>傳票 (03-data-model.md journal_entries).</summary>
+public sealed class JournalEntry : Tracked
+{
+    public Guid Id { get; set; }
+    /// <summary>Assigned when posting (YYYYMM + 4 digits); null before.</summary>
+    public string? EntryNo { get; set; }
+    public string? TempNo { get; set; }
+    public DateOnly EntryDate { get; set; }
+    public EntryType EntryType { get; set; }
+    public string Memo { get; set; } = "";
+    public EntryStatus Status { get; set; }
+    public string? SourceType { get; set; }
+    public Guid? SourceId { get; set; }
+    public Guid? SubmittedBy { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    public Guid? ApprovedBy { get; set; }
+    public DateTimeOffset? ApprovedAt { get; set; }
+    public Guid? PostedBy { get; set; }
+    public DateTimeOffset? PostedAt { get; set; }
+    public Guid? VoidedBy { get; set; }
+    public DateTimeOffset? VoidedAt { get; set; }
+    public string? VoidReason { get; set; }
+    /// <summary>Manual entries count toward the trial's 20 records; opening and closing entries do not.</summary>
+    public bool CountsTowardTrial { get; set; }
+
+    public List<JournalLine> Lines { get; set; } = [];
+}
+
+/// <summary>分錄 (03-data-model.md journal_lines). Exactly one of debit / credit is non-zero (checked by JournalEngine).</summary>
+public sealed class JournalLine
+{
+    public Guid Id { get; set; }
+    public Guid EntryId { get; set; }
+    public short LineNo { get; set; }
+    public Guid AccountId { get; set; }
+    public Guid? DeptId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public Guid? PartnerId { get; set; }
+    public string? Memo { get; set; }
+    public decimal Debit { get; set; }
+    public decimal Credit { get; set; }
+}

@@ -288,6 +288,12 @@ namespace LittleLedger.Data.SystemDb.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("edition");
 
+                    b.Property<bool>("EnforceSeparationOfDuties")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true)
+                        .HasColumnName("enforce_separation_of_duties");
+
                     b.Property<short>("FiscalStartMonth")
                         .HasColumnType("INTEGER")
                         .HasColumnName("fiscal_start_month");

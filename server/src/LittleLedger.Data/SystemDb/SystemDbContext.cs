@@ -49,6 +49,7 @@ public sealed class SystemDbContext(DbContextOptions<SystemDbContext> options) :
             e.Property(x => x.DbLocation).IsRequired();
             e.Property(x => x.BackupKeyId).HasMaxLength(16);
             e.Property(x => x.BackupScheduleEnabled).HasDefaultValue(true);
+            e.Property(x => x.EnforceSeparationOfDuties).HasDefaultValue(true);
             e.HasIndex(x => x.SandboxOf);
             Track(e);
         });

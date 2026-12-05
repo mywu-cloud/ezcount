@@ -160,6 +160,7 @@ public sealed class BackupService(
             DbLocation = sandboxPath,
             SandboxOf = cid,
             BackupScheduleEnabled = false,
+            EnforceSeparationOfDuties = company.EnforceSeparationOfDuties,
             CreatedAt = now,
             CreatedBy = userId,
             UpdatedAt = now,

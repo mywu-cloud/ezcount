@@ -156,6 +156,7 @@ public static class CompanyEndpoints
         c.Address = Validator.Clean(input.Address);
         c.FiscalStartMonth = input.FiscalStartMonth ?? 1;
         c.StartPeriod = input.StartPeriod!.Trim();
+        if (input.EnforceSeparationOfDuties is { } sod) c.EnforceSeparationOfDuties = sod;
     }
 
     internal static void Validate(CompanyInput input)

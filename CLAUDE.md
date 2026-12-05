@@ -104,6 +104,15 @@ docs/                             規格文件
 - 內建參數在 `Core.TaxParams.BuiltInTaxParams`（套件 id `builtin-…`），API 啟動時安裝一次。改內建值要換新的套件 id，否則已安裝的資料庫不會更新。
 - 年度更新包（`.lltax`）用 `tools/tax-params/sign.mjs` 以 Ed25519 簽章，公鑰放在 `TaxParamSigningKeys.Production`；`POST /tax-params/packages` 驗章後匯入（system.update）。私鑰（`*.pem`）絕不進 repo。
 
+## 會計引擎（B1）
+
+- 所有寫入總帳的路徑（手動傳票、B3 簡易記帳、單據拋轉）都要用 `Core.Accounting.JournalEngine`：`ValidateLines`（每列一邊、正數、最多 2 位小數、啟用中明細科目）、`EnsureBalanced`（送審、審核、過帳前；不平衡 422 `UNBALANCED_ENTRY`）、`Transition`（狀態流程）、`EnsurePeriodOpen`（啟用月份與關帳，關帳 409 `PERIOD_CLOSED`）、`NextEntryNumber`（過帳時取號）。
+- 流程：draft →submit→ pending →approve→ pending（已審核）→post→ posted →void→ void；pending 可 `return` 退回草稿。只有草稿能改、能刪；已過帳只能作廢（保留原號）。
+- `AccountingRuleException` 的 `Kind`：`Invalid` → 422、`Conflict` → 409。
+- 四捨五入只能用 `Core.Accounting.RoundingRules`（四捨五入、不用銀行家捨入）；金額顯示 `RoundingRules.Display`。
+- 客戶端產生 Guid 主鍵的子資料（例如分錄）要用 `DbSet.AddRange` 明確加入，否則 EF 會當成既有列更新。
+- 查詢參數的列舉值用 `SnakeCase.TryParse` 自行解析（minimal API 的列舉綁定區分大小寫）。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

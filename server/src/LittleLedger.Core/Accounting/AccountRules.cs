@@ -15,11 +15,23 @@ public enum Side
     Credit,
 }
 
-/// <summary>A broken accounting rule; the API maps it to 422 with a Chinese explanation.</summary>
-public sealed class AccountingRuleException(string code, string title, string detail) : Exception(detail)
+/// <summary>How the API should report a broken rule.</summary>
+public enum RuleViolationKind
+{
+    /// <summary>The request cannot be processed as sent (HTTP 422).</summary>
+    Invalid,
+
+    /// <summary>The request conflicts with the record's current state (HTTP 409), e.g. a closed period.</summary>
+    Conflict,
+}
+
+/// <summary>A broken accounting rule with a Chinese explanation of how to fix it.</summary>
+public sealed class AccountingRuleException(string code, string title, string detail, RuleViolationKind kind = RuleViolationKind.Invalid)
+    : Exception(detail)
 {
     public string Code { get; } = code;
     public string Title { get; } = title;
+    public RuleViolationKind Kind { get; } = kind;
 }
 
 /// <summary>What the rules need to know about an account (an entity or a template line).</summary>
