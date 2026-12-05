@@ -13,6 +13,8 @@ public static class SystemDbSetup
     /// </summary>
     public static IServiceCollection AddSystemDb(this IServiceCollection services)
     {
+        SqliteSetup.EnsureInitialized();
+        services.AddSingleton(sp => Security.KeyStores.Create(sp.GetRequiredService<StorageOptions>()));
         services.AddSingleton(TimeProvider.System);
         services.AddDbContext<SystemDbContext>((sp, o) => o.UseSqlite(ConnectionString(sp.GetRequiredService<StorageOptions>())));
         services.AddScoped<AuditWriter>();

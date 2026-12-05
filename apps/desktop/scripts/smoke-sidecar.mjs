@@ -53,6 +53,35 @@ const status = await setup.json();
 if (status.needsAdmin !== true || status.edition !== "trial") fail(`unexpected setup status ${JSON.stringify(status)}`);
 console.log("✓ system database migrated (setup status: needs admin, trial)");
 
+// End to end through an encrypted company book with the platform key store
+// (DPAPI on Windows, Keychain on macOS): setup → company → chart → backup → sandbox.
+let access = "";
+async function api(method, path, body) {
+  const headers = { "X-LittleLedger-Token": ready.token, "Content-Type": "application/json" };
+  if (access) headers.Authorization = `Bearer ${access}`;
+  const res = await fetch(`http://127.0.0.1:${ready.port}/api/v1${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  if (!res.ok) fail(`${method} ${path} returned ${res.status}: ${text}`);
+  return text ? JSON.parse(text) : null;
+}
+const admin = await api("POST", "/setup/admin", { username: "smoke", displayName: "Smoke", password: "smoke-pass-123" });
+access = admin.accessToken;
+const company = await api("POST", "/companies", {
+  name: "煙霧測試有限公司", shortName: "煙霧", taxId: "22099131", orgType: "company", vatType: "general_401", startPeriod: "2026-01",
+});
+const imported = await api("POST", `/companies/${company.id}/accounts/import-template`, { template: "company" });
+await api("PUT", `/companies/${company.id}/backup-settings`, { password: "backup-pass-123" });
+const backup = await api("POST", `/companies/${company.id}/backups`, {});
+const sandbox = await api("POST", `/companies/${company.id}/backups/${backup.id}/restore-sandbox`, {});
+const sandboxAccounts = await api("GET", `/companies/${sandbox.sandboxCompanyId}/accounts`);
+if (sandboxAccounts.length !== imported.imported) fail(`sandbox has ${sandboxAccounts.length} accounts, expected ${imported.imported}`);
+console.log(`✓ encrypted book, backup and sandbox restore work (${imported.imported} accounts)`);
+access = "";
+
 const denied = await fetch(url);
 if (denied.status !== 401) fail(`health without token returned ${denied.status}`);
 console.log("✓ request without token rejected (401)");

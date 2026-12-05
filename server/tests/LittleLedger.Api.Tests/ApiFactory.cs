@@ -36,6 +36,8 @@ public class ApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("Storage:DataDirectory", DataDirectory);
+        builder.UseSetting("Storage:KeyStore", "file");
+        builder.UseSetting("Backup:SchedulerEnabled", "false");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IEditionProvider>();

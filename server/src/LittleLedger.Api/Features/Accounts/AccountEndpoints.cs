@@ -40,11 +40,12 @@ public static class AccountEndpoints
         return app;
     }
 
-    internal static async Task<CompanyDbContext> OpenBookAsync(Guid cid, SystemDbContext db, CompanyBooks books, CancellationToken ct)
+    internal static async Task<CompanyDbContext> OpenBookAsync(Guid cid, SystemDbContext db, CompanyBooks books, CancellationToken ct, bool forWrite = false)
     {
+        if (forWrite) await Companies.CompanyGuard.EnsureWritableAsync(db, cid, ct);
         var location = await db.Companies.AsNoTracking().Where(c => c.Id == cid).Select(c => c.DbLocation).FirstOrDefaultAsync(ct)
                        ?? throw ApiErrors.NotFound("公司");
-        return await books.OpenAsync(location, ct);
+        return await books.OpenAsync(cid, location, ct);
     }
 
     /// <summary>?postable=true for entry pickers (active detail accounts only); ?includeInactive=true for maintenance.</summary>
@@ -71,7 +72,7 @@ public static class AccountEndpoints
             .Check(input.ParentId is not null || input.Category is not null, "category", "最上層科目請選擇類別（資產、負債、權益、收入、費用）。")
             .ThrowIfInvalid();
 
-        await using var book = await OpenBookAsync(cid, db, books, ct);
+        await using var book = await OpenBookAsync(cid, db, books, ct, forWrite: true);
         var account = await InBothTransactionsAsync(db, book, async () =>
         {
             var v = new Validator();
@@ -128,7 +129,7 @@ public static class AccountEndpoints
             .Required(name, "name", "科目名稱", AccountRules.MaxNameLength)
             .ThrowIfInvalid();
 
-        await using var book = await OpenBookAsync(cid, db, books, ct);
+        await using var book = await OpenBookAsync(cid, db, books, ct, forWrite: true);
         var account = await InBothTransactionsAsync(db, book, async () =>
         {
             var entity = await book.Accounts.FirstOrDefaultAsync(a => a.Id == id, ct) ?? throw ApiErrors.NotFound("科目");
@@ -172,7 +173,7 @@ public static class AccountEndpoints
         new Validator().Check(input.Template is not null, "template", "請選擇科目範本（company 或 freelancer）。").ThrowIfInvalid();
         var template = input.Template!.Value;
 
-        await using var book = await OpenBookAsync(cid, db, books, ct);
+        await using var book = await OpenBookAsync(cid, db, books, ct, forWrite: true);
         var count = await InBothTransactionsAsync(db, book, async () =>
         {
             if (await book.Accounts.AnyAsync(ct))

@@ -34,6 +34,14 @@ public sealed class Company : Tracked
     public string DbLocation { get; set; } = "";
     public string? LogoBlob { get; set; }
     public string? SealBlob { get; set; }
+
+    /// <summary>Set on a restore-drill sandbox: the company whose backup it came from. Sandboxes are read-only.</summary>
+    public Guid? SandboxOf { get; set; }
+
+    /// <summary>Key id of the current backup password (null = no password set, so no backups yet).</summary>
+    public string? BackupKeyId { get; set; }
+
+    public bool BackupScheduleEnabled { get; set; } = true;
 }
 
 public sealed class User : Tracked
@@ -101,6 +109,22 @@ public sealed class License
     public DateOnly? ExpiresAt { get; set; }
     public DateOnly? UpdatesUntil { get; set; }
     public DateTimeOffset LastVerifiedAt { get; set; }
+}
+
+/// <summary>A backup file of one company's book (data folder backups/{company}/).</summary>
+public sealed class BackupRecord
+{
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public LittleLedger.Core.Backup.BackupKind Kind { get; set; }
+    public string FileName { get; set; } = "";
+    public long SizeBytes { get; set; }
+    public string Sha256 { get; set; } = "";
+    public string KeyId { get; set; } = "";
+    public string SchemaVersion { get; set; } = "";
+    public string AppVersion { get; set; } = "";
 }
 
 /// <summary>Append-only; protected by database triggers.</summary>

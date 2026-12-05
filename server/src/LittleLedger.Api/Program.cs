@@ -1,6 +1,7 @@
 using LittleLedger.Api;
 using LittleLedger.Api.Features.Accounts;
 using LittleLedger.Api.Features.Audit;
+using LittleLedger.Api.Features.Backups;
 using LittleLedger.Api.Features.Auth;
 using LittleLedger.Api.Features.Setup;
 using LittleLedger.Data.Security;
@@ -30,6 +31,8 @@ builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<FieldProtector>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<PermissionService>();
+builder.Services.AddScoped<BackupService>();
+builder.Services.AddHostedService<ScheduledBackupService>();
 builder.Services.AddAuthentication(BearerAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, BearerAuthenticationHandler>(BearerAuthenticationHandler.SchemeName, null);
 // Every endpoint requires a signed-in user unless it opts out with AllowAnonymous.
@@ -53,6 +56,7 @@ app.MapUserEndpoints();
 app.MapRoleEndpoints();
 app.MapAuditEndpoints();
 app.MapAccountEndpoints();
+app.MapBackupEndpoints();
 
 app.Run();
 

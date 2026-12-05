@@ -16,6 +16,7 @@ public sealed class SystemDbContext(DbContextOptions<SystemDbContext> options) :
     public DbSet<License> Licenses => Set<License>();
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
     public DbSet<AuthSession> AuthSessions => Set<AuthSession>();
+    public DbSet<BackupRecord> Backups => Set<BackupRecord>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -26,6 +27,7 @@ public sealed class SystemDbContext(DbContextOptions<SystemDbContext> options) :
         builder.Properties<Edition>().HaveConversion<ModelConventions.SnakeEnumConverter<Edition>>().HaveMaxLength(20);
         builder.Properties<UserStatus>().HaveConversion<ModelConventions.SnakeEnumConverter<UserStatus>>().HaveMaxLength(20);
         builder.Properties<LicenseModel>().HaveConversion<ModelConventions.SnakeEnumConverter<LicenseModel>>().HaveMaxLength(20);
+        builder.Properties<LittleLedger.Core.Backup.BackupKind>().HaveConversion<ModelConventions.SnakeEnumConverter<LittleLedger.Core.Backup.BackupKind>>().HaveMaxLength(20);
         builder.Properties<PermissionAction>().HaveConversion<ModelConventions.SnakeEnumConverter<PermissionAction>>().HaveMaxLength(20);
     }
 
@@ -43,6 +45,9 @@ public sealed class SystemDbContext(DbContextOptions<SystemDbContext> options) :
             e.Property(x => x.Address).HasMaxLength(200);
             e.Property(x => x.StartPeriod).HasMaxLength(7).IsFixedLength().IsRequired();
             e.Property(x => x.DbLocation).IsRequired();
+            e.Property(x => x.BackupKeyId).HasMaxLength(16);
+            e.Property(x => x.BackupScheduleEnabled).HasDefaultValue(true);
+            e.HasIndex(x => x.SandboxOf);
             Track(e);
         });
 
@@ -108,6 +113,18 @@ public sealed class SystemDbContext(DbContextOptions<SystemDbContext> options) :
             e.Property(x => x.Hash).HasMaxLength(64).IsFixedLength();
             e.HasIndex(x => new { x.Entity, x.EntityId });
             e.HasIndex(x => x.At);
+        });
+
+        b.Entity<BackupRecord>(e =>
+        {
+            e.ToTable("backups");
+            e.Property(x => x.FileName).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Sha256).HasMaxLength(64).IsFixedLength();
+            e.Property(x => x.KeyId).HasMaxLength(16);
+            e.Property(x => x.SchemaVersion).HasMaxLength(150);
+            e.Property(x => x.AppVersion).HasMaxLength(20);
+            e.HasIndex(x => new { x.CompanyId, x.CreatedAt });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId);
         });
 
         b.Entity<AuthSession>(e =>

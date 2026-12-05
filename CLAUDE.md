@@ -81,11 +81,21 @@ docs/                             規格文件
 
 ## 公司帳套庫（A8 起）
 
-- 每家公司一個 SQLite 檔（`companies.db_location`，預設資料夾 `books/{id}.llbook`），模型是 `CompanyDbContext`；由 `CompanyBooks.OpenAsync` 開啟，第一次開啟時自動建立並套用遷移。
+- 每家公司一個 SQLite 檔（`companies.db_location`，預設資料夾 `books/{id}.llbook`），以 SQLCipher 加密，模型是 `CompanyDbContext`；由 `CompanyBooks.OpenAsync(cid, location)` 開啟，第一次開啟時自動建立、加密並套用遷移（A8 留下的未加密檔會自動轉成加密）。
+- SQLite 用 SQLCipher 版（`SQLitePCLRaw.bundle_e_sqlcipher`），不要再引用 `Microsoft.EntityFrameworkCore.Sqlite`（它會帶入一般版 SQLite）；直接建立連線前先呼叫 `SqliteSetup.EnsureInitialized()`。
+- 金鑰（帳套金鑰、欄位加密金鑰、備份金鑰）一律經 `IKeyStore`：Windows DPAPI、macOS 鑰匙圈、其他平台權限 600 的檔案；`Storage:KeyStore=file` 可強制用檔案（測試即如此）。
 - 新增帳套庫遷移：`dotnet ef migrations add <名稱> -p server/src/LittleLedger.Data -o CompanyDb/Migrations --context CompanyDbContext`。
 - 同時寫帳套庫與系統庫（稽核）時，固定「先系統庫、後帳套庫」開交易，稽核在帳套庫 commit 前寫入（見 `AccountEndpoints.InBothTransactionsAsync`）。
 - 科目範本在 `LittleLedger.Core.Accounting.ChartTemplates`（以縮排表示階層）；分錄只能用明細科目，入帳前呼叫 `AccountRules.EnsurePostable`（違反時回 422）。
 - JSON 設定集中在 `LittleLedger.Core.Serialization.LedgerJson`，API 與稽核日誌共用。
+
+## 備份（A9）
+
+- 端點在 `/companies/{cid}/backup-settings`、`/companies/{cid}/backups`（system.update）。沒有設定備份密碼不能備份（409 `BACKUP_PASSWORD_NOT_SET`）。
+- 備份檔 `.llbak`（`BackupArchive`）：gzip 後以 AES-256-GCM 分段加密，金鑰由備份密碼經 PBKDF2-SHA256 60 萬次推導，檔頭含 salt，所以只要有密碼就能在別台電腦解開。
+- 排程 `ScheduledBackupService` 每小時檢查一次、每天一份；保留規則在 `Core.Backup.BackupPolicy`（只刪排程備份）。測試以 `Backup:SchedulerEnabled=false` 關閉背景排程，直接呼叫 `RunDueAsync`。
+- 沙盒帳套是 `companies.sandbox_of` 不為空的公司：唯讀（409 `SANDBOX_READONLY`，寫入端點要呼叫 `CompanyGuard.EnsureWritableAsync`）、不計入試用版公司數、同一家公司只保留一個。
+- 還原正式帳套前會自動做一份 `pre_restore` 備份，可用它復原。
 
 ## 測試要求
 

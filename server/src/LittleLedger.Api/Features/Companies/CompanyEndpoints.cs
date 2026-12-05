@@ -67,7 +67,8 @@ public static class CompanyEndpoints
 
         var company = await db.InWriteTransactionAsync(async () =>
         {
-            TrialGuard.EnsureCanCreateCompany(edition, await db.Companies.CountAsync(ct));
+            // Restore-drill sandboxes do not count toward the trial's single company.
+            TrialGuard.EnsureCanCreateCompany(edition, await db.Companies.CountAsync(c => c.SandboxOf == null, ct));
 
             var now = clock.GetUtcNow();
             var id = Guid.CreateVersion7();
@@ -125,6 +126,7 @@ public static class CompanyEndpoints
         var company = await db.InWriteTransactionAsync(async () =>
         {
             var entity = await db.Companies.FirstOrDefaultAsync(c => c.Id == cid, ct) ?? throw ApiErrors.NotFound("公司");
+            if (entity.SandboxOf is not null) throw CompanyGuard.SandboxReadOnly();
             if (entity.Version != expectedVersion) throw ApiErrors.VersionConflict();
 
             var before = CompanyDto.From(entity);

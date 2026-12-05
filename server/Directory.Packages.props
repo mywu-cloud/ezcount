@@ -1,7 +1,10 @@
 <Project>
   <ItemGroup>
     <!-- Data -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.15" />
+    <!-- SQLCipher build of SQLite: company books are encrypted (02-architecture.md 資安). -->
+    <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlcipher" Version="2.1.11" />
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
     <!-- Security -->
     <PackageVersion Include="Konscious.Security.Cryptography.Argon2" Version="1.3.1" />

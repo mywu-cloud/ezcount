@@ -175,6 +175,76 @@ namespace LittleLedger.Data.SystemDb.Migrations
                     b.ToTable("auth_sessions", (string)null);
                 });
 
+            modelBuilder.Entity("LittleLedger.Data.SystemDb.BackupRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AppVersion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("app_version");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("KeyId")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("key_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("SchemaVersion")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("schema_version");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sha_256")
+                        .IsFixedLength();
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("size_bytes");
+
+                    b.HasKey("Id")
+                        .HasName("pk_backups");
+
+                    b.HasIndex("CompanyId", "CreatedAt")
+                        .HasDatabaseName("ix_backups_company_id_created_at");
+
+                    b.ToTable("backups", (string)null);
+                });
+
             modelBuilder.Entity("LittleLedger.Data.SystemDb.Company", b =>
                 {
                     b.Property<Guid>("Id")
@@ -186,6 +256,17 @@ namespace LittleLedger.Data.SystemDb.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT")
                         .HasColumnName("address");
+
+                    b.Property<string>("BackupKeyId")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("backup_key_id");
+
+                    b.Property<bool>("BackupScheduleEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true)
+                        .HasColumnName("backup_schedule_enabled");
 
                     b.Property<string>("CreatedAt")
                         .IsRequired()
@@ -236,6 +317,10 @@ namespace LittleLedger.Data.SystemDb.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("TEXT")
                         .HasColumnName("phone");
+
+                    b.Property<Guid?>("SandboxOf")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sandbox_of");
 
                     b.Property<string>("SealBlob")
                         .HasColumnType("TEXT")
@@ -288,6 +373,9 @@ namespace LittleLedger.Data.SystemDb.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_companies");
+
+                    b.HasIndex("SandboxOf")
+                        .HasDatabaseName("ix_companies_sandbox_of");
 
                     b.ToTable("companies", (string)null);
                 });
@@ -1472,6 +1560,16 @@ namespace LittleLedger.Data.SystemDb.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_auth_sessions_users_user_id");
+                });
+
+            modelBuilder.Entity("LittleLedger.Data.SystemDb.BackupRecord", b =>
+                {
+                    b.HasOne("LittleLedger.Data.SystemDb.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_backups_companies_company_id");
                 });
 
             modelBuilder.Entity("LittleLedger.Data.SystemDb.RolePermission", b =>

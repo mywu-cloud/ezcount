@@ -31,11 +31,12 @@ public sealed record CompanyDto(
     short FiscalStartMonth,
     string StartPeriod,
     Edition Edition,
+    Guid? SandboxOf,
     int Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt)
 {
     public static CompanyDto From(Company c) => new(
         c.Id, c.Name, c.ShortName, c.TaxId, c.TaxRegNo, c.OrgType, c.VatType, c.OwnerName, c.Phone, c.Address,
-        c.FiscalStartMonth, c.StartPeriod, c.Edition, c.Version, c.CreatedAt, c.UpdatedAt);
+        c.FiscalStartMonth, c.StartPeriod, c.Edition, c.SandboxOf, c.Version, c.CreatedAt, c.UpdatedAt);
 }

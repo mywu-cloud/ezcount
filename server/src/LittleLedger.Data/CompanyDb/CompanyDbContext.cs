@@ -35,6 +35,10 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
 /// <summary>Used by `dotnet ef migrations` only.</summary>
 public sealed class CompanyDbContextFactory : Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory<CompanyDbContext>
 {
-    public CompanyDbContext CreateDbContext(string[] args) =>
+    public CompanyDbContext CreateDbContext(string[] args)
+    {
+        SqliteSetup.EnsureInitialized();
+        return
         new(new DbContextOptionsBuilder<CompanyDbContext>().UseSqlite("Data Source=design-time-book.db").Options);
+    }
 }

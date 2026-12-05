@@ -80,6 +80,12 @@ public class PermissionTests : IAsyncLifetime
         { "POST", "/api/v1/companies/{cid:guid}/accounts" },
         { "PUT", "/api/v1/companies/{cid:guid}/accounts/{id:guid}" },
         { "POST", "/api/v1/companies/{cid:guid}/accounts/import-template" },
+        { "GET", "/api/v1/companies/{cid:guid}/backup-settings" },
+        { "PUT", "/api/v1/companies/{cid:guid}/backup-settings" },
+        { "GET", "/api/v1/companies/{cid:guid}/backups" },
+        { "POST", "/api/v1/companies/{cid:guid}/backups" },
+        { "POST", "/api/v1/companies/{cid:guid}/backups/{id:guid}/restore-sandbox" },
+        { "POST", "/api/v1/companies/{cid:guid}/backups/{id:guid}/restore" },
         { "GET", "/api/v1/audit-log" },
         { "GET", "/api/v1/audit-log/verify" },
         { "POST", "/api/v1/companies" },
@@ -113,7 +119,7 @@ public class PermissionTests : IAsyncLifetime
         var (clerkId, clerk) = await SignedInUserAsync("clerk", isLedger ? BuiltInRoles.SalesId : BuiltInRoles.AccountantId);
         var url = template
             .Replace("{cid:guid}", _factory.CompanyId.ToString())
-            .Replace("{id:guid}", template.Contains("/roles/") || isLedger ? Guid.NewGuid().ToString() : clerkId.ToString());
+            .Replace("{id:guid}", template.Contains("/roles/") || template.Contains("/backups/") || isLedger ? Guid.NewGuid().ToString() : clerkId.ToString());
         object body = template switch
         {
             "/api/v1/companies" or "/api/v1/companies/{cid:guid}" => TestData.Company("另一家", "04595257"),
@@ -126,6 +132,8 @@ public class PermissionTests : IAsyncLifetime
             "/api/v1/companies/{cid:guid}/accounts" => new { code = "1119", name = "測試", category = "asset" },
             "/api/v1/companies/{cid:guid}/accounts/{id:guid}" => new { code = "1119", name = "測試" },
             "/api/v1/companies/{cid:guid}/accounts/import-template" => new { template = "company" },
+            "/api/v1/companies/{cid:guid}/backup-settings" => new { password = "backup-pass-1" },
+            "/api/v1/companies/{cid:guid}/backups/{id:guid}/restore" => new { confirm = true },
             _ => new { },
         };
         using var request = new HttpRequestMessage(new HttpMethod(method), url);

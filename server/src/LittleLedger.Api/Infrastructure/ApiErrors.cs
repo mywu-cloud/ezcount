@@ -81,6 +81,8 @@ public static class ApiErrors
                     ? j.Message
                     : "送出的資料格式不正確，請檢查欄位內容後再試。",
                 null),
+            Data.CompanyDb.BookKeyMissingException => (StatusCodes.Status409Conflict, "BOOK_KEY_MISSING", "找不到帳套金鑰",
+                "這個帳套是加密的，但這台電腦上找不到它的金鑰（例如資料夾是從別台電腦複製過來的）。請在原電腦操作，或用備份檔還原。", null),
             Core.Accounting.AccountingRuleException r => (StatusCodes.Status422UnprocessableEntity, r.Code, r.Title, r.Message, null),
             TrialLimitExceededException t => (StatusCodes.Status402PaymentRequired, t.Code, t.Title, t.Message,
                 new Dictionary<string, object?> { ["used"] = t.Used, ["limit"] = t.Limit }),
