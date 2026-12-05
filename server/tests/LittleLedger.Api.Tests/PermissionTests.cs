@@ -76,6 +76,8 @@ public class PermissionTests : IAsyncLifetime
     /// <summary>Every permission-protected endpoint, with a request that is otherwise valid.</summary>
     public static TheoryData<string, string> ProtectedEndpoints => new()
     {
+        { "GET", "/api/v1/audit-log" },
+        { "GET", "/api/v1/audit-log/verify" },
         { "POST", "/api/v1/companies" },
         { "PUT", "/api/v1/companies/{cid:guid}" },
         { "GET", "/api/v1/users" },
@@ -126,8 +128,11 @@ public class PermissionTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         var problem = await response.ReadJsonAsync();
         Assert.Equal("FORBIDDEN", problem.GetProperty("code").GetString());
-        Assert.Equal("system.update", problem.GetProperty("permission").GetString());
-        Assert.Contains("系統管理－修改", problem.GetProperty("detail").GetString());
+        var (permission, label) = template.StartsWith("/api/v1/audit-log", StringComparison.Ordinal)
+            ? ("system.view", "系統管理－查詢")
+            : ("system.update", "系統管理－修改");
+        Assert.Equal(permission, problem.GetProperty("permission").GetString());
+        Assert.Contains(label, problem.GetProperty("detail").GetString());
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using LittleLedger.Api;
+using LittleLedger.Api.Features.Audit;
 using LittleLedger.Api.Features.Auth;
 using LittleLedger.Api.Features.Setup;
 using LittleLedger.Data.Security;
@@ -49,6 +50,7 @@ app.MapAuthEndpoints();
 app.MapCompanyEndpoints();
 app.MapUserEndpoints();
 app.MapRoleEndpoints();
+app.MapAuditEndpoints();
 
 app.Run();
 
