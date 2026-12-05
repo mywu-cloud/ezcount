@@ -46,7 +46,7 @@ ${misc.join("\n")}
 }
 `;
 if (process.argv.includes("--check")) {
-  const current = readFileSync(out, "utf8");
+  const current = readFileSync(out, "utf8").replace(/\r\n/g, "\n");
   if (current !== css) {
     console.error("tokens.css is out of date. Run `pnpm tokens`.");
     process.exit(1);
