@@ -1,9 +1,7 @@
-using System.Globalization;
 using LittleLedger.Core.Domain;
 using LittleLedger.Core.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace LittleLedger.Data.SystemDb;
 
@@ -22,13 +20,13 @@ public sealed class SystemDbContext(DbContextOptions<SystemDbContext> options) :
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
         // ISO 8601 UTC text, sortable as text (03-data-model.md: SQLite stores ISO 8601 UTC).
-        builder.Properties<DateTimeOffset>().HaveConversion<UtcIsoConverter>();
-        builder.Properties<OrgType>().HaveConversion<SnakeEnumConverter<OrgType>>().HaveMaxLength(20);
-        builder.Properties<VatType>().HaveConversion<SnakeEnumConverter<VatType>>().HaveMaxLength(20);
-        builder.Properties<Edition>().HaveConversion<SnakeEnumConverter<Edition>>().HaveMaxLength(20);
-        builder.Properties<UserStatus>().HaveConversion<SnakeEnumConverter<UserStatus>>().HaveMaxLength(20);
-        builder.Properties<LicenseModel>().HaveConversion<SnakeEnumConverter<LicenseModel>>().HaveMaxLength(20);
-        builder.Properties<PermissionAction>().HaveConversion<SnakeEnumConverter<PermissionAction>>().HaveMaxLength(20);
+        builder.Properties<DateTimeOffset>().HaveConversion<ModelConventions.UtcIsoConverter>();
+        builder.Properties<OrgType>().HaveConversion<ModelConventions.SnakeEnumConverter<OrgType>>().HaveMaxLength(20);
+        builder.Properties<VatType>().HaveConversion<ModelConventions.SnakeEnumConverter<VatType>>().HaveMaxLength(20);
+        builder.Properties<Edition>().HaveConversion<ModelConventions.SnakeEnumConverter<Edition>>().HaveMaxLength(20);
+        builder.Properties<UserStatus>().HaveConversion<ModelConventions.SnakeEnumConverter<UserStatus>>().HaveMaxLength(20);
+        builder.Properties<LicenseModel>().HaveConversion<ModelConventions.SnakeEnumConverter<LicenseModel>>().HaveMaxLength(20);
+        builder.Properties<PermissionAction>().HaveConversion<ModelConventions.SnakeEnumConverter<PermissionAction>>().HaveMaxLength(20);
     }
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -127,33 +125,9 @@ public sealed class SystemDbContext(DbContextOptions<SystemDbContext> options) :
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
         });
 
-        ApplySnakeCaseNames(b);
+        ModelConventions.ApplySnakeCaseNames(b);
     }
 
     private static void Track<T>(EntityTypeBuilder<T> e) where T : Tracked =>
         e.Property(x => x.Version).IsConcurrencyToken();
-
-    private static void ApplySnakeCaseNames(ModelBuilder b)
-    {
-        foreach (var entity in b.Model.GetEntityTypes())
-        {
-            foreach (var property in entity.GetProperties())
-                property.SetColumnName(SnakeCase.From(property.Name));
-            foreach (var key in entity.GetKeys())
-                key.SetName(SnakeCase.From(key.GetName() ?? ""));
-            foreach (var fk in entity.GetForeignKeys())
-                fk.SetConstraintName(SnakeCase.From(fk.GetConstraintName() ?? ""));
-            foreach (var index in entity.GetIndexes())
-                index.SetDatabaseName(SnakeCase.From(index.GetDatabaseName() ?? ""));
-        }
-    }
-
-    private sealed class UtcIsoConverter() : ValueConverter<DateTimeOffset, string>(
-        v => v.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture),
-        v => DateTimeOffset.Parse(v, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal));
-
-    private sealed class SnakeEnumConverter<TEnum>() : ValueConverter<TEnum, string>(
-        v => SnakeCase.Of(v),
-        v => SnakeCase.Parse<TEnum>(v))
-        where TEnum : struct, Enum;
 }

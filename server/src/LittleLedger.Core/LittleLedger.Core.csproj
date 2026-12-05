@@ -2,4 +2,7 @@
   <PropertyGroup>
     <RootNamespace>LittleLedger.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LittleLedger.Core.Tests" />
+  </ItemGroup>
 </Project>

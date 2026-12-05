@@ -79,6 +79,14 @@ docs/                             規格文件
 - 資料範圍、單筆審核上限、職能分離的判斷在 `LittleLedger.Core.Security.AccessPolicy`；B 系列單據端點要在交易內呼叫它。
 - 7 個預設角色不能改（409 `BUILTIN_ROLE_READONLY`），要調整就新增自訂角色。任何讓公司失去最後一位有 `system.update` 的啟用使用者的變更都回 409 `LAST_ADMINISTRATOR`（`AdministratorGuard`）。
 
+## 公司帳套庫（A8 起）
+
+- 每家公司一個 SQLite 檔（`companies.db_location`，預設資料夾 `books/{id}.llbook`），模型是 `CompanyDbContext`；由 `CompanyBooks.OpenAsync` 開啟，第一次開啟時自動建立並套用遷移。
+- 新增帳套庫遷移：`dotnet ef migrations add <名稱> -p server/src/LittleLedger.Data -o CompanyDb/Migrations --context CompanyDbContext`。
+- 同時寫帳套庫與系統庫（稽核）時，固定「先系統庫、後帳套庫」開交易，稽核在帳套庫 commit 前寫入（見 `AccountEndpoints.InBothTransactionsAsync`）。
+- 科目範本在 `LittleLedger.Core.Accounting.ChartTemplates`（以縮排表示階層）；分錄只能用明細科目，入帳前呼叫 `AccountRules.EnsurePostable`（違反時回 422）。
+- JSON 設定集中在 `LittleLedger.Core.Serialization.LedgerJson`，API 與稽核日誌共用。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

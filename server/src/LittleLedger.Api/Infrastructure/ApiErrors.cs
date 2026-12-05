@@ -81,6 +81,7 @@ public static class ApiErrors
                     ? j.Message
                     : "送出的資料格式不正確，請檢查欄位內容後再試。",
                 null),
+            Core.Accounting.AccountingRuleException r => (StatusCodes.Status422UnprocessableEntity, r.Code, r.Title, r.Message, null),
             TrialLimitExceededException t => (StatusCodes.Status402PaymentRequired, t.Code, t.Title, t.Message,
                 new Dictionary<string, object?> { ["used"] = t.Used, ["limit"] = t.Limit }),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "VERSION_CONFLICT", "資料已被其他人修改",

@@ -10,7 +10,7 @@ namespace LittleLedger.Data.SystemDb;
 /// </summary>
 public sealed class AuditWriter(SystemDbContext db, TimeProvider clock)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = LittleLedger.Core.Serialization.LedgerJson.Storage;
 
     public static string Device { get; } = Environment.MachineName;
 

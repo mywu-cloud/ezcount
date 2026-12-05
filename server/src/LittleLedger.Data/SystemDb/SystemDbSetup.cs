@@ -16,6 +16,7 @@ public static class SystemDbSetup
         services.AddSingleton(TimeProvider.System);
         services.AddDbContext<SystemDbContext>((sp, o) => o.UseSqlite(ConnectionString(sp.GetRequiredService<StorageOptions>())));
         services.AddScoped<AuditWriter>();
+        services.AddSingleton<CompanyDb.CompanyBooks>();
         return services;
     }
 
@@ -43,7 +44,7 @@ public static class SystemDbSetup
     /// BEGIN IMMEDIATE (Microsoft.Data.Sqlite's non-deferred transaction), so counts read
     /// inside cannot be invalidated by a concurrent writer before COMMIT.
     /// </summary>
-    public static async Task<T> InWriteTransactionAsync<T>(this SystemDbContext db, Func<Task<T>> work, CancellationToken ct = default)
+    public static async Task<T> InWriteTransactionAsync<T>(this DbContext db, Func<Task<T>> work, CancellationToken ct = default)
     {
         await using IDbContextTransaction tx = await db.Database.BeginTransactionAsync(ct);
         var result = await work();
