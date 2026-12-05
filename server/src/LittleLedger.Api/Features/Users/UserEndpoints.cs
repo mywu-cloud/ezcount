@@ -10,17 +10,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LittleLedger.Api.Features.Users;
 
-// Requires a signed-in user; the system.update permission check is added in A5.
+// Permissions per 04-api.md: system.update.
 public static partial class UserEndpoints
 {
     public static IEndpointRouteBuilder MapUserEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/users").WithTags("Users");
-        group.MapGet("/", ListAsync);
-        group.MapPost("/", CreateAsync);
-        group.MapGet("/{id:guid}", GetAsync);
-        group.MapPut("/{id:guid}", UpdateAsync);
-        group.MapPut("/{id:guid}/companies/{cid:guid}", AssignCompanyAsync);
+        group.MapGet("/", ListAsync).RequirePermission(Modules.System, PermissionAction.Update, PermissionScope.AnyCompany);
+        group.MapPost("/", CreateAsync).RequirePermission(Modules.System, PermissionAction.Update, PermissionScope.AnyCompany);
+        group.MapGet("/{id:guid}", GetAsync).RequirePermission(Modules.System, PermissionAction.Update, PermissionScope.AnyCompany);
+        group.MapPut("/{id:guid}", UpdateAsync).RequirePermission(Modules.System, PermissionAction.Update, PermissionScope.AnyCompany);
+        // Assigning a role in a company needs system.update in that company.
+        group.MapPut("/{id:guid}/companies/{cid:guid}", AssignCompanyAsync).RequirePermission(Modules.System, PermissionAction.Update);
+        group.MapPost("/{id:guid}/reset-password", ResetPasswordAsync)
+            .RequirePermission(Modules.System, PermissionAction.Update, PermissionScope.AnyCompany);
+        group.MapPost("/{id:guid}/unlock", UnlockAsync).RequirePermission(Modules.System, PermissionAction.Update, PermissionScope.AnyCompany);
         return app;
     }
 
@@ -146,6 +150,8 @@ public static partial class UserEndpoints
             entity.UpdatedBy = principal.UserId();
             entity.Version++;
             await db.SaveChangesAsync(ct);
+            if (entity.Status != UserStatus.Active)
+                await AdministratorGuard.EnsureCompaniesKeepAdministratorAsync(db, entity.CompanyRoles.Select(r => r.CompanyId), ct);
             await audit.AppendAsync("update", "user", id.ToString(), before, UserDto.From(entity), userId: principal.UserId(), ct: ct);
             return entity;
         }, ct);
@@ -206,6 +212,7 @@ public static partial class UserEndpoints
             entity.UpdatedAt = now;
             entity.UpdatedBy = principal.UserId();
             await db.SaveChangesAsync(ct);
+            await AdministratorGuard.EnsureCompaniesKeepAdministratorAsync(db, [cid], ct);
             await audit.AppendAsync(before is null ? "create" : "update", "user_company_role", $"{id}/{cid}",
                 before, CompanyRoleDto.From(entity), companyId: cid, userId: principal.UserId(), ct: ct);
             return entity;
@@ -213,5 +220,54 @@ public static partial class UserEndpoints
 
         Versioning.SetETag(response, assignment.Version);
         return Results.Ok(CompanyRoleDto.From(assignment));
+    }
+
+    /// <summary>
+    /// Sets a temporary password chosen by the administrator: the user must change it at the
+    /// next sign-in, every existing session ends and any lockout is cleared.
+    /// </summary>
+    private static async Task<IResult> ResetPasswordAsync(
+        Guid id, ResetPasswordInput input, ClaimsPrincipal principal, SystemDbContext db, IPasswordHasher hasher,
+        SessionService sessions, AuditWriter audit, TimeProvider clock, CancellationToken ct)
+    {
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct) ?? throw ApiErrors.NotFound("使用者");
+        var problems = AccountPolicy.CheckPassword(user.Username, input.TemporaryPassword);
+        if (problems.Count > 0)
+            throw new ValidationFailedException(new Dictionary<string, string[]> { ["temporaryPassword"] = problems.ToArray() });
+        var hash = hasher.Hash(input.TemporaryPassword!);
+
+        await db.InWriteTransactionAsync(async () =>
+        {
+            var entity = await db.Users.FirstAsync(u => u.Id == id, ct);
+            entity.PasswordHash = hash;
+            entity.MustChangePassword = true;
+            entity.FailedLogins = 0;
+            entity.LockedUntil = null;
+            entity.UpdatedAt = clock.GetUtcNow();
+            entity.UpdatedBy = principal.UserId();
+            entity.Version++;
+            await sessions.RevokeAllAsync(id, "password_reset", ct: ct);
+            await db.SaveChangesAsync(ct);
+            await audit.AppendAsync("reset_password", "user", id.ToString(), null, null, userId: principal.UserId(), ct: ct);
+            return 0;
+        }, ct);
+        return Results.NoContent();
+    }
+
+    /// <summary>Clears a lockout before the 15 minutes are up.</summary>
+    private static async Task<IResult> UnlockAsync(
+        Guid id, ClaimsPrincipal principal, SystemDbContext db, AuditWriter audit, CancellationToken ct)
+    {
+        await db.InWriteTransactionAsync(async () =>
+        {
+            var entity = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct) ?? throw ApiErrors.NotFound("使用者");
+            var before = new { entity.FailedLogins, entity.LockedUntil };
+            entity.FailedLogins = 0;
+            entity.LockedUntil = null;
+            await db.SaveChangesAsync(ct);
+            await audit.AppendAsync("unlock", "user", id.ToString(), before, null, userId: principal.UserId(), ct: ct);
+            return 0;
+        }, ct);
+        return Results.NoContent();
     }
 }

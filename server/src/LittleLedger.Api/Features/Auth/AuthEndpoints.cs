@@ -22,11 +22,12 @@ public static class AuthEndpoints
         group.MapPost("/login", LoginAsync).AllowAnonymous();
         group.MapPost("/totp", TotpLoginAsync).AllowAnonymous();
         group.MapPost("/refresh", RefreshAsync).AllowAnonymous();
-        group.MapPost("/logout", LogoutAsync).WithMetadata(new AllowDuringPasswordChangeAttribute());
-        group.MapPost("/change-password", ChangePasswordAsync).WithMetadata(new AllowDuringPasswordChangeAttribute());
-        group.MapPost("/totp/setup", TotpSetupAsync);
-        group.MapPost("/totp/enable", TotpEnableAsync);
-        group.MapPost("/totp/disable", TotpDisableAsync);
+        // The caller's own session and account: signing in is enough.
+        group.MapPost("/logout", LogoutAsync).RequireSignedIn().WithMetadata(new AllowDuringPasswordChangeAttribute());
+        group.MapPost("/change-password", ChangePasswordAsync).RequireSignedIn().WithMetadata(new AllowDuringPasswordChangeAttribute());
+        group.MapPost("/totp/setup", TotpSetupAsync).RequireSignedIn();
+        group.MapPost("/totp/enable", TotpEnableAsync).RequireSignedIn();
+        group.MapPost("/totp/disable", TotpDisableAsync).RequireSignedIn();
         return app;
     }
 

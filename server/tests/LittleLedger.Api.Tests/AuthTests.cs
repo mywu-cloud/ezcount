@@ -156,7 +156,7 @@ public class AuthTests : IAsyncLifetime
         var amyId = await CreateUserAsync("amy");
         var amy = await ActivateAsync("amy");
         var amyClient = _factory.CreateClient(Access(amy));
-        Assert.Equal(HttpStatusCode.OK, (await amyClient.GetAsync("/api/v1/roles")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await amyClient.GetAsync("/api/v1/companies")).StatusCode);
 
         var current = await (await _admin.GetAsync($"/api/v1/users/{amyId}")).ReadJsonAsync();
         using var disable = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/users/{amyId}")
@@ -166,7 +166,7 @@ public class AuthTests : IAsyncLifetime
         disable.Headers.TryAddWithoutValidation("If-Match", current.GetProperty("version").GetInt32().ToString());
         Assert.Equal(HttpStatusCode.OK, (await _admin.SendAsync(disable)).StatusCode);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await amyClient.GetAsync("/api/v1/roles")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await amyClient.GetAsync("/api/v1/companies")).StatusCode);
         var login = await LoginAsync("amy", "final-pass-1");
         Assert.Equal(HttpStatusCode.Forbidden, login.StatusCode);
         Assert.Equal("ACCOUNT_DISABLED", await CodeOf(login));

@@ -12,27 +12,39 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LittleLedger.Api.Features.Companies;
 
-// Requires a signed-in user; the system.update permission check is added in A5.
+// Permissions per 04-api.md: system.update; listing and reading are limited to member companies.
 public static class CompanyEndpoints
 {
     public static IEndpointRouteBuilder MapCompanyEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/companies").WithTags("Companies");
-        group.MapGet("/", ListAsync);
-        group.MapPost("/", CreateAsync);
-        group.MapGet("/{cid:guid}", GetAsync);
-        group.MapPut("/{cid:guid}", UpdateAsync);
+        // Members see their own companies; system.view sees all (needed to assign users).
+        group.MapGet("/", ListAsync).RequireSignedIn();
+        group.MapPost("/", CreateAsync)
+            .RequirePermission(Modules.System, PermissionAction.Update, PermissionScope.AnyCompany, allowWhenNoCompanies: true);
+        group.MapGet("/{cid:guid}", GetAsync).RequireSignedIn();
+        group.MapPut("/{cid:guid}", UpdateAsync).RequirePermission(Modules.System, PermissionAction.Update);
         return app;
     }
 
-    private static async Task<IResult> ListAsync(SystemDbContext db, CancellationToken ct)
+    private static async Task<IResult> ListAsync(
+        ClaimsPrincipal principal, SystemDbContext db, PermissionService permissions, CancellationToken ct)
     {
-        var companies = await db.Companies.AsNoTracking().OrderBy(c => c.Name).ToListAsync(ct);
+        var userId = principal.RequiredUserId();
+        var query = db.Companies.AsNoTracking();
+        if (!await permissions.HasAsync(userId, Modules.System, PermissionAction.View, null, ct))
+            query = query.Where(c => db.UserCompanyRoles.Any(r => r.CompanyId == c.Id && r.UserId == userId));
+        var companies = await query.OrderBy(c => c.Name).ToListAsync(ct);
         return Results.Ok(companies.Select(CompanyDto.From));
     }
 
-    private static async Task<IResult> GetAsync(Guid cid, SystemDbContext db, HttpResponse response, CancellationToken ct)
+    private static async Task<IResult> GetAsync(
+        Guid cid, ClaimsPrincipal principal, SystemDbContext db, PermissionService permissions, HttpResponse response, CancellationToken ct)
     {
+        var userId = principal.RequiredUserId();
+        if (!await permissions.IsMemberAsync(userId, cid, ct) &&
+            !await permissions.HasAsync(userId, Modules.System, PermissionAction.View, null, ct))
+            throw PermissionService.Forbidden(Modules.System, PermissionAction.View);
         var company = await db.Companies.AsNoTracking().FirstOrDefaultAsync(c => c.Id == cid, ct)
                       ?? throw ApiErrors.NotFound("公司");
         Versioning.SetETag(response, company.Version);

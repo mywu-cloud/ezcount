@@ -60,6 +60,9 @@ public sealed class Role
     public bool IsBuiltin { get; set; }
     public string Description { get; set; } = "";
 
+    /// <summary>Optimistic concurrency token for permission matrix edits.</summary>
+    public int Version { get; set; } = 1;
+
     public List<RolePermission> Permissions { get; set; } = [];
 }
 

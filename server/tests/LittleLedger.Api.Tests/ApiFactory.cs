@@ -45,8 +45,14 @@ public class ApiFactory : WebApplicationFactory<Program>
         });
     }
 
-    /// <summary>Runs setup step 2 (first administrator) and returns a client signed in as that admin.</summary>
-    public async Task<HttpClient> CreateAdminClientAsync()
+    /// <summary>Company created by <see cref="CreateAdminClientAsync"/> (wizard step 3).</summary>
+    public Guid CompanyId { get; private set; }
+
+    /// <summary>
+    /// Runs setup step 2 (first administrator) and, unless told otherwise, step 3 (the company,
+    /// whose administrator the setup admin becomes). Returns a client signed in as that admin.
+    /// </summary>
+    public async Task<HttpClient> CreateAdminClientAsync(bool withCompany = true)
     {
         var client = CreateClient();
         var signedIn = await client.PostOkAsync("/api/v1/setup/admin", new
@@ -56,6 +62,8 @@ public class ApiFactory : WebApplicationFactory<Program>
             password = AdminPassword,
         });
         client.DefaultRequestHeaders.Authorization = new("Bearer", signedIn.GetProperty("accessToken").GetString());
+        if (withCompany)
+            CompanyId = (await client.PostOkAsync("/api/v1/companies", TestData.Company())).GetProperty("id").GetGuid();
         return client;
     }
 

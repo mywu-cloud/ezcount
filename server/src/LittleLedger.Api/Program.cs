@@ -27,6 +27,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<FieldProtector>();
 builder.Services.AddScoped<SessionService>();
+builder.Services.AddScoped<PermissionService>();
 builder.Services.AddAuthentication(BearerAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, BearerAuthenticationHandler>(BearerAuthenticationHandler.SchemeName, null);
 // Every endpoint requires a signed-in user unless it opts out with AllowAnonymous.

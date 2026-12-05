@@ -71,6 +71,14 @@ docs/                             規格文件
 - 規則常數（5 次鎖 15 分鐘、15 分鐘／8 小時權杖、密碼政策）集中在 `LittleLedger.Core.Security.AccountPolicy`。
 - 敏感欄位用 `FieldProtector`（AES-256-GCM，金鑰在資料夾的 `keys/field.key`）。測試用 `ApiFactory.Clock`（FakeTimeProvider）控制時間，`CreateAdminClientAsync()` 取得已登入的管理員。
 
+## 權限（A5）
+
+- 每個端點都必須宣告呼叫資格，三選一：`AllowAnonymous()`、`RequireSignedIn()`（只動自己的帳號／session）、`RequirePermission(模組, 動作, 範圍)`。`PermissionTests` 會列舉所有端點，漏標就失敗；新增受保護端點時，也要加進 `PermissionTests.ProtectedEndpoints` 的 403 測試清單。
+- 範圍：公司資源用 `PermissionScope.RouteCompany`（路由要有 `{cid}`，只看該公司的角色）；系統資源（使用者、角色）用 `AnyCompany`（任一家公司有該權限即可）。
+- 不存在或沒權限的公司一律回 403，不回 404，避免探測。
+- 資料範圍、單筆審核上限、職能分離的判斷在 `LittleLedger.Core.Security.AccessPolicy`；B 系列單據端點要在交易內呼叫它。
+- 7 個預設角色不能改（409 `BUILTIN_ROLE_READONLY`），要調整就新增自訂角色。任何讓公司失去最後一位有 `system.update` 的啟用使用者的變更都回 409 `LAST_ADMINISTRATOR`（`AdministratorGuard`）。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

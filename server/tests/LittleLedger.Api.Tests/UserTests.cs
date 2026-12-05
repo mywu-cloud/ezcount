@@ -112,9 +112,8 @@ public class UserTests : IAsyncLifetime
     [Fact]
     public async Task Assigns_a_role_and_data_scope_per_company()
     {
-        var company = await _client.PostOkAsync("/api/v1/companies", TestData.Company());
         var user = await _client.PostOkAsync("/api/v1/users", TestData.User("amy"));
-        var cid = company.GetProperty("id").GetGuid();
+        var cid = _factory.CompanyId;
         var uid = user.GetProperty("id").GetGuid();
         var dept = Guid.NewGuid();
 
@@ -153,11 +152,10 @@ public class UserTests : IAsyncLifetime
     [Fact]
     public async Task Money_must_be_sent_as_a_string()
     {
-        var company = await _client.PostOkAsync("/api/v1/companies", TestData.Company());
         var user = await _client.PostOkAsync("/api/v1/users", TestData.User("amy"));
 
         var response = await _client.PutAsJsonAsync(
-            $"/api/v1/users/{user.GetProperty("id").GetGuid()}/companies/{company.GetProperty("id").GetGuid()}",
+            $"/api/v1/users/{user.GetProperty("id").GetGuid()}/companies/{_factory.CompanyId}",
             new { roleId = BuiltInRoles.AccountantId, approveLimit = 50000.5 }, ApiFactory.Json);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -167,11 +165,10 @@ public class UserTests : IAsyncLifetime
     [Fact]
     public async Task Unknown_role_is_rejected()
     {
-        var company = await _client.PostOkAsync("/api/v1/companies", TestData.Company());
         var user = await _client.PostOkAsync("/api/v1/users", TestData.User("amy"));
 
         var response = await _client.PutAsJsonAsync(
-            $"/api/v1/users/{user.GetProperty("id").GetGuid()}/companies/{company.GetProperty("id").GetGuid()}",
+            $"/api/v1/users/{user.GetProperty("id").GetGuid()}/companies/{_factory.CompanyId}",
             new { roleId = Guid.NewGuid() }, ApiFactory.Json);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);

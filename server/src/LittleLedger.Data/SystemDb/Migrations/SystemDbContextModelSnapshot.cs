@@ -364,10 +364,20 @@ namespace LittleLedger.Data.SystemDb.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("TEXT")
-                        .HasColumnName("name");
+                        .HasColumnName("name")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("version");
 
                     b.HasKey("Id")
                         .HasName("pk_roles");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_roles_name");
 
                     b.ToTable("roles", (string)null);
 
@@ -377,49 +387,56 @@ namespace LittleLedger.Data.SystemDb.Migrations
                             Id = new Guid("0193a000-0000-7000-8000-000000000001"),
                             Description = "所有模組的全部權限，含系統設定、使用者與權限",
                             IsBuiltin = true,
-                            Name = "系統管理員"
+                            Name = "系統管理員",
+                            Version = 1
                         },
                         new
                         {
                             Id = new Guid("0193a000-0000-7000-8000-000000000002"),
                             Description = "總帳與收支全部權限，其他模組查詢與審核",
                             IsBuiltin = true,
-                            Name = "會計主管"
+                            Name = "會計主管",
+                            Version = 1
                         },
                         new
                         {
                             Id = new Guid("0193a000-0000-7000-8000-000000000003"),
                             Description = "輸入與修改傳票、收支記帳",
                             IsBuiltin = true,
-                            Name = "會計人員"
+                            Name = "會計人員",
+                            Version = 1
                         },
                         new
                         {
                             Id = new Guid("0193a000-0000-7000-8000-000000000004"),
                             Description = "銷售與應收、開立電子發票",
                             IsBuiltin = true,
-                            Name = "業務／門市"
+                            Name = "業務／門市",
+                            Version = 1
                         },
                         new
                         {
                             Id = new Guid("0193a000-0000-7000-8000-000000000005"),
                             Description = "採購與應付、庫存",
                             IsBuiltin = true,
-                            Name = "採購／倉管"
+                            Name = "採購／倉管",
+                            Version = 1
                         },
                         new
                         {
                             Id = new Guid("0193a000-0000-7000-8000-000000000006"),
                             Description = "薪資人事",
                             IsBuiltin = true,
-                            Name = "人資"
+                            Name = "人資",
+                            Version = 1
                         },
                         new
                         {
                             Id = new Guid("0193a000-0000-7000-8000-000000000007"),
-                            Description = "唯讀查詢與匯出，不含薪資",
+                            Description = "唯讀查詢與匯出，不含薪資；可查詢稽核日誌",
                             IsBuiltin = true,
-                            Name = "查帳者（唯讀）"
+                            Name = "查帳者（唯讀）",
+                            Version = 1
                         });
                 });
 
@@ -1284,6 +1301,12 @@ namespace LittleLedger.Data.SystemDb.Migrations
                             RoleId = new Guid("0193a000-0000-7000-8000-000000000007"),
                             Module = "report",
                             Action = "export"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("0193a000-0000-7000-8000-000000000007"),
+                            Module = "system",
+                            Action = "view"
                         });
                 });
 

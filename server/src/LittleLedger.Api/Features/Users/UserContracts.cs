@@ -5,6 +5,8 @@ namespace LittleLedger.Api.Features.Users;
 
 public sealed record CreateUserInput(string? Username, string? DisplayName, string? Email, string? Password);
 
+public sealed record ResetPasswordInput(string? TemporaryPassword);
+
 public sealed record UpdateUserInput(string? DisplayName, string? Email, UserStatus? Status, DateOnly? ExpiresAt);
 
 public sealed record CompanyRoleInput(

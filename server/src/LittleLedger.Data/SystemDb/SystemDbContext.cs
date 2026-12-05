@@ -64,11 +64,14 @@ public sealed class SystemDbContext(DbContextOptions<SystemDbContext> options) :
         {
             e.ToTable("roles");
             e.Property(x => x.Name).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Name).UseCollation("NOCASE");
+            e.HasIndex(x => x.Name).IsUnique();
             e.Property(x => x.Description).HasMaxLength(200);
-            e.HasMany(x => x.Permissions).WithOne().HasForeignKey(x => x.RoleId);
+            e.Property(x => x.Version).IsConcurrencyToken();
+            e.HasMany(x => x.Permissions).WithOne().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Cascade);
             e.HasData(BuiltInRoles.All.Select(r => new Role
             {
-                Id = r.Id, Name = r.Name, IsBuiltin = true, Description = r.Description,
+                Id = r.Id, Name = r.Name, IsBuiltin = true, Description = r.Description, Version = 1,
             }));
         });
 

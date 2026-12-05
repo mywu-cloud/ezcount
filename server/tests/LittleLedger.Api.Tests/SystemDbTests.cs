@@ -68,10 +68,9 @@ public class SystemDbTests : IAsyncLifetime
     [Fact]
     public async Task Every_change_is_audited_in_a_hash_chain()
     {
-        var company = await _client.PostOkAsync("/api/v1/companies", TestData.Company());
         var user = await _client.PostOkAsync("/api/v1/users", TestData.User("amy"));
         await _client.PutAsJsonAsync(
-            $"/api/v1/users/{user.GetProperty("id").GetGuid()}/companies/{company.GetProperty("id").GetGuid()}",
+            $"/api/v1/users/{user.GetProperty("id").GetGuid()}/companies/{_factory.CompanyId}",
             new { roleId = BuiltInRoles.AdministratorId }, ApiFactory.Json);
 
         using var scope = _factory.Services.CreateScope();
@@ -98,8 +97,6 @@ public class SystemDbTests : IAsyncLifetime
     [Fact]
     public async Task Audit_log_rejects_update_and_delete()
     {
-        await _client.PostOkAsync("/api/v1/companies", TestData.Company());
-
         using var scope = _factory.Services.CreateScope();
         var db = Db(scope);
         var count = await db.AuditLog.CountAsync();
@@ -113,7 +110,6 @@ public class SystemDbTests : IAsyncLifetime
     [Fact]
     public async Task Failed_requests_leave_no_audit_entry()
     {
-        await _client.PostOkAsync("/api/v1/companies", TestData.Company());
         using var scope = _factory.Services.CreateScope();
         var before = await Db(scope).AuditLog.CountAsync();
 

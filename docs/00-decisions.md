@@ -43,9 +43,9 @@
 - 2026-12-05｜A2：macOS 安裝檔架構｜CI 的 macos-latest 為 Apple Silicon，暫時只出 arm64 DMG；Intel／universal 版待確認需求。
 - 2026-12-05｜A2：macOS 公證｜.NET self-contained sidecar 在 hardened runtime 下需要 `allow-jit` 等 entitlements（見 `src-tauri/Entitlements.plist`）；尚無 Apple 憑證，簽章與公證流程要等有憑證後實測。
 - 2026-12-05｜A2：「安裝後開啟」的自動驗證範圍｜CI 實際安裝 MSI／掛載 DMG，並對安裝後的 API 執行檔做健康檢查與 shutdown 測試；「關閉視窗後 API 結束」在 Linux 以 `tauri dev` 實測通過，Windows／macOS 的 GUI 端對端測試併入 B11（Playwright）。
-- 2026-12-05｜A3：角色維護端點（`POST /roles`、`PUT /roles/{id}/permissions`）沒有分配到任務｜A3 只做 `GET /roles`（指派角色時需要）；建議併入 A5 權限中介層。
-- 2026-12-05｜A3：權限矩陣沒有「系統」欄｜`system.*` 只給系統管理員；其他 6 個預設角色都沒有系統權限（查帳者看稽核日誌需要 `system.view`，待 A5／A6 確認是否加給查帳者）。
-- 2026-12-05｜A3：A3 的端點還沒有登入與權限檢查｜登入在 A4、權限在 A5；目前只靠 sidecar 一次性權杖擋住外部連線。A5 完成前不得發佈。
+- 2026-12-05｜A3：角色維護端點（`POST /roles`、`PUT /roles/{id}/permissions`）沒有分配到任務｜A3 只做 `GET /roles`；產品負責人同意併入 A5，已實作。
+- 2026-12-05｜A3：權限矩陣沒有「系統」欄｜`system.*` 全部給系統管理員；產品負責人決定查帳者加 `system.view`（可查詢稽核日誌，A5 已加入種子資料）；其他 5 個角色沒有系統權限。
+- 2026-12-05｜A3：A3 的端點還沒有登入與權限檢查｜A4 加登入、A5 加權限，已全部補上。
 - 2026-12-05｜A3：SQLite 的金額欄位型別｜SQLite 存 TEXT（`"50000.00"`）。若宣告 `NUMERIC(18,2)`，SQLite 會把它轉成浮點數 REAL，違反守則第 1 條；因此金額加總要在 C# 以 `decimal` 計算，不在 SQL 內 SUM。PostgreSQL 提供者加入時用 `NUMERIC(18,2)`。
 - 2026-12-05｜A3：試用版 3 位使用者是否含停用帳號｜含。停用不釋放名額，避免「停用再新增」繞過限制（比照作廢不釋放）。
 - 2026-12-05｜A3：規格沒有列的錯誤碼｜新增 404 `NOT_FOUND`、428 `IF_MATCH_REQUIRED`（修改時缺少 If-Match）；帳號重複用 400 `VALIDATION_FAILED`（`errors.username`），不另立代碼。
@@ -60,5 +60,11 @@
 - 2026-12-05｜A4：規格未列的登入錯誤碼｜401 `INVALID_CREDENTIALS`（帳號不存在與密碼錯誤回同樣訊息，避免探測帳號）、423 `ACCOUNT_LOCKED`、403 `ACCOUNT_DISABLED`／`ACCOUNT_EXPIRED`（只在密碼正確後才揭露）、403 `PASSWORD_CHANGE_REQUIRED`、401 `INVALID_TOTP`、401 `TOTP_CHALLENGE_EXPIRED`。
 - 2026-12-05｜A4：哪些失敗算入 5 次鎖定｜密碼錯、TOTP 錯、變更密碼時目前密碼錯都算；登入成功歸零；鎖定期間的嘗試不再計數也不延長鎖定。
 - 2026-12-05｜A4：TOTP 啟用流程端點規格未列｜新增 `POST /auth/totp/setup`（回金鑰與 otpauth URI）、`/auth/totp/enable`（輸入一次驗證碼確認）、`/auth/totp/disable`（需輸入密碼）。登入第二步的挑戰與防重放狀態放在記憶體，API 重啟後需重新輸入帳密。
-- 2026-12-05｜A4：管理員重設他人密碼、提前解除鎖定｜規格沒有對應端點，A4 未實作；忘記密碼目前無法處理。建議 A5 加 `POST /users/{id}/reset-password`（設臨時密碼並強制改密碼）與解除鎖定，需 `system.update`。
+- 2026-12-05｜A4：管理員重設他人密碼、提前解除鎖定｜產品負責人同意在 A5 加入：`POST /users/{id}/reset-password`（設臨時密碼、強制改密碼、登出所有 session、解除鎖定）與 `POST /users/{id}/unlock`，需 `system.update`。
 - 2026-12-05｜A4：欄位加密金鑰放哪裡｜暫放資料夾 `keys/field.key`（權限 600）。它只防「單獨外流資料庫檔」；A9 備份要決定是否連金鑰一起備份，日後可改存 OS 金鑰圈（Windows DPAPI／macOS Keychain）。
+- 2026-12-05｜A5：角色是「每家公司」指派，系統資源（使用者、角色）該看哪家公司的權限？｜在任一家公司擁有該權限即可（`AnyCompany`）；但「指派某公司的角色」、「修改某公司」只看該公司的權限（`RouteCompany`），避免 A 公司管理員把自己加進 B 公司。
+- 2026-12-05｜A5：精靈第 3 步建立第一家公司時，還沒有人有任何角色｜系統裡沒有任何公司時，已登入者可以建立公司（此時只可能是精靈建立的第一位管理員）；之後建立公司需要 `system.update`。
+- 2026-12-05｜A5：04-api 寫 `GET /companies` 也要 `system.update`，但一般使用者登入後必須選公司｜改為：已登入即可，只列出自己有角色的公司；有 `system.view` 者（系統管理員、查帳者）看全部。`GET /companies/{cid}` 同理，看不到的公司回 403。`GET /users`、`GET /roles` 照規格要 `system.update`。
+- 2026-12-05｜A5：預設角色能否修改權限｜不能（409 `BUILTIN_ROLE_READONLY`），避免改壞預設矩陣；需要不同組合時新增自訂角色。角色名稱不分大小寫不得重複。
+- 2026-12-05｜A5：避免把自己鎖在門外｜停用使用者、改指派角色、修改自訂角色權限時，若會讓某家公司沒有任何「啟用中且有 `system.update`」的使用者，回 409 `LAST_ADMINISTRATOR`。
+- 2026-12-05｜A5：資料範圍、金額上限、職能分離目前沒有可套用的端點｜規則寫在 `AccessPolicy`（含單元測試），由 B 系列單據端點套用。職能分離「可關閉」的開關存在哪裡規格未定，暫定 B 系列在公司設定加欄位，預設開啟。

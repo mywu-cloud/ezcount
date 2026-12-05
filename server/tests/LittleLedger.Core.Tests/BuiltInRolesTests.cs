@@ -30,9 +30,10 @@ public class BuiltInRolesTests
     }
 
     [Fact]
-    public void Only_the_administrator_manages_the_system()
+    public void Only_the_administrator_manages_the_system_and_the_auditor_may_view_it()
     {
-        foreach (var role in BuiltInRoles.All.Where(r => r.Id != BuiltInRoles.AdministratorId))
+        Assert.Equal([View], Actions(BuiltInRoles.AuditorId, Modules.System));
+        foreach (var role in BuiltInRoles.All.Where(r => r.Id != BuiltInRoles.AdministratorId && r.Id != BuiltInRoles.AuditorId))
             Assert.DoesNotContain(role.Permissions, p => p.Module == Modules.System);
     }
 

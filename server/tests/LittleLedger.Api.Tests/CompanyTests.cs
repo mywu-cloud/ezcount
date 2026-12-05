@@ -9,7 +9,7 @@ public class CompanyTests : IAsyncLifetime
     private readonly ApiFactory _factory = new();
     private HttpClient _client = null!;
 
-    public async Task InitializeAsync() => _client = await _factory.CreateAdminClientAsync();
+    public async Task InitializeAsync() => _client = await _factory.CreateAdminClientAsync(withCompany: false);
 
     public Task DisposeAsync()
     {
@@ -137,7 +137,7 @@ public class CompanyTests : IAsyncLifetime
         await _client.PostOkAsync("/api/v1/companies", freelancer);
 
         using var other = new ApiFactory();
-        var response = await (await other.CreateAdminClientAsync()).PostAsJsonAsync("/api/v1/companies", TestData.Company(taxId: null), ApiFactory.Json);
+        var response = await (await other.CreateAdminClientAsync(withCompany: false)).PostAsJsonAsync("/api/v1/companies", TestData.Company(taxId: null), ApiFactory.Json);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.True((await response.ReadJsonAsync()).GetProperty("errors").TryGetProperty("taxId", out _));
     }
@@ -183,6 +183,7 @@ public class CompanyTests : IAsyncLifetime
     [Fact]
     public async Task Unknown_company_is_404()
     {
+        await _client.PostOkAsync("/api/v1/companies", TestData.Company()); // admin now holds system.view
         var response = await _client.GetAsync($"/api/v1/companies/{Guid.NewGuid()}");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("NOT_FOUND", (await response.ReadJsonAsync()).GetProperty("code").GetString());

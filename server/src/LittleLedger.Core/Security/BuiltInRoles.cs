@@ -28,7 +28,7 @@ public static class BuiltInRoles
 
     public static readonly IReadOnlyList<BuiltInRole> All =
     [
-        Create(AdministratorId, "系統管理員", "所有模組的全部權限，含系統設定、使用者與權限", includeSystem: true,
+        WithSystem(AdministratorId, "系統管理員", "所有模組的全部權限，含系統設定、使用者與權限", system: "1111111",
             "1111111", "1111111", "1111111", "1111111", "1111111", "1111111", "1111111", "1111111"),
         Create(ChiefAccountantId, "會計主管", "總帳與收支全部權限，其他模組查詢與審核",
             "1111111", "1111111", "1000111", "1000111", "1000001", "1000101", "1000000", "1000001"),
@@ -40,14 +40,14 @@ public static class BuiltInRoles
             "0000000", "0000000", "0000000", "1110000", "1111000", "0000000", "0000000", "1000000"),
         Create(HumanResourcesId, "人資", "薪資人事",
             "0000000", "0000000", "0000000", "0000000", "0000000", "0000000", "1111001", "1000000"),
-        Create(AuditorId, "查帳者（唯讀）", "唯讀查詢與匯出，不含薪資",
+        WithSystem(AuditorId, "查帳者（唯讀）", "唯讀查詢與匯出，不含薪資；可查詢稽核日誌", system: "1000000",
             "1000001", "1000001", "1000001", "1000001", "1000001", "1000001", "0000000", "1000001"),
     ];
 
     private static BuiltInRole Create(Guid id, string name, string description, params string[] matrix) =>
-        Create(id, name, description, includeSystem: false, matrix);
+        WithSystem(id, name, description, system: "0000000", matrix);
 
-    private static BuiltInRole Create(Guid id, string name, string description, bool includeSystem, params string[] matrix)
+    private static BuiltInRole WithSystem(Guid id, string name, string description, string system, params string[] matrix)
     {
         if (matrix.Length != MatrixModules.Length) throw new ArgumentException("matrix needs one entry per module");
         var actions = Enum.GetValues<PermissionAction>();
@@ -60,11 +60,11 @@ public static class BuiltInRoles
                 if (matrix[m][a] == '1') permissions.Add((MatrixModules[m], actions[a]));
             }
         }
-        // The UI matrix has no 系統 column; only the administrator manages the system
-        // (see docs/00-decisions.md).
-        if (includeSystem)
+        // The UI matrix has no 系統 column: the administrator has all system actions and the
+        // auditor may view (audit log); see docs/00-decisions.md.
+        for (var a = 0; a < actions.Length; a++)
         {
-            permissions.AddRange(actions.Select(a => (Modules.System, a)));
+            if (system[a] == '1') permissions.Add((Modules.System, actions[a]));
         }
         return new BuiltInRole(id, name, description, permissions);
     }
