@@ -22,7 +22,7 @@
   - API 以 self-contained 發佈，作為 Tauri sidecar 啟動；只聽 127.0.0.1 隨機埠，一次性權杖經 stdout 交給前端。
   - 產出 Windows MSI、macOS DMG（簽章與公證流程寫成 CI 步驟，憑證以 secrets 提供，沒有憑證時跳過）。
   - 驗收：安裝後開啟可看到 API 健康檢查成功；關閉視窗後 API 程序結束。
-- [ ] **A3 系統庫與公司、使用者 API**（8 天，相依 A1）
+- [x] **A3 系統庫與公司、使用者 API**（8 天，相依 A1）
   - 資料表：companies、users、roles、role_permissions、user_company_roles、licenses、audit_log（見 `03-data-model.md`）。
   - 種子資料：7 個預設角色與權限矩陣（見 `05-ui-spec.md`）。
   - 驗收：可經 API 建立公司與使用者；試用版建立第 2 家公司、第 4 位使用者被拒（402，code 分別為 `TRIAL_COMPANY_LIMIT`、`TRIAL_USER_LIMIT`）。
