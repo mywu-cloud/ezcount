@@ -1398,6 +1398,97 @@ namespace LittleLedger.Data.SystemDb.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LittleLedger.Data.SystemDb.TaxParamPackageRecord", b =>
+                {
+                    b.Property<string>("PackageId")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("package_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("description");
+
+                    b.Property<string>("InstalledAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("installed_at");
+
+                    b.Property<Guid?>("InstalledBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("installed_by");
+
+                    b.Property<string>("IssuedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("issued_at");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("origin");
+
+                    b.Property<int>("ParamCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("param_count");
+
+                    b.HasKey("PackageId")
+                        .HasName("pk_tax_param_packages");
+
+                    b.ToTable("tax_param_packages", (string)null);
+                });
+
+            modelBuilder.Entity("LittleLedger.Data.SystemDb.TaxParamRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("effective_to");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("key");
+
+                    b.Property<string>("PackageId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("package_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tax_params");
+
+                    b.HasIndex("Key", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tax_params_key_effective_from");
+
+                    b.ToTable("tax_params", (string)null);
+                });
+
             modelBuilder.Entity("LittleLedger.Data.SystemDb.User", b =>
                 {
                     b.Property<Guid>("Id")

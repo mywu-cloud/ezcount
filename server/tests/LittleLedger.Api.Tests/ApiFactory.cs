@@ -42,6 +42,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<IEditionProvider>();
             services.AddSingleton<IEditionProvider>(new FixedEditionProvider(() => Edition));
+            services.RemoveAll<LittleLedger.Api.Features.TaxParams.ITaxParamTrust>();
+            services.AddSingleton<LittleLedger.Api.Features.TaxParams.ITaxParamTrust>(new TestTaxParamTrust());
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
         });
@@ -82,6 +84,33 @@ public class ApiFactory : WebApplicationFactory<Program>
         base.Dispose(disposing);
         SqliteConnection.ClearAllPools();
         try { Directory.Delete(DataDirectory, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Test signing key for tax-parameter packages (production keys are compiled in).</summary>
+    public static readonly Org.BouncyCastle.Crypto.Parameters.Ed25519PrivateKeyParameters PackageKey =
+        new(new Org.BouncyCastle.Security.SecureRandom());
+
+    public const string PackageKeyId = "test-2026";
+
+    /// <summary>Signs a package payload the way tools/tax-params/sign.mjs does.</summary>
+    public static byte[] SignPackage(string payloadJson, Org.BouncyCastle.Crypto.Parameters.Ed25519PrivateKeyParameters? key = null)
+    {
+        var payload = System.Text.Encoding.UTF8.GetBytes(payloadJson);
+        var signer = new Org.BouncyCastle.Crypto.Signers.Ed25519Signer();
+        signer.Init(true, key ?? PackageKey);
+        signer.BlockUpdate(payload, 0, payload.Length);
+        return JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            keyId = PackageKeyId,
+            payload = Convert.ToBase64String(payload),
+            signature = Convert.ToBase64String(signer.GenerateSignature()),
+        });
+    }
+
+    private sealed class TestTaxParamTrust : LittleLedger.Api.Features.TaxParams.ITaxParamTrust
+    {
+        public IReadOnlyDictionary<string, byte[]> Keys { get; } =
+            new Dictionary<string, byte[]> { [PackageKeyId] = PackageKey.GeneratePublicKey().GetEncoded() };
     }
 
     private sealed class FixedEditionProvider(Func<Edition> edition) : IEditionProvider

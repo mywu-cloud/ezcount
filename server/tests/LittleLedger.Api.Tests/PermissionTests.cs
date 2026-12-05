@@ -86,6 +86,7 @@ public class PermissionTests : IAsyncLifetime
         { "POST", "/api/v1/companies/{cid:guid}/backups" },
         { "POST", "/api/v1/companies/{cid:guid}/backups/{id:guid}/restore-sandbox" },
         { "POST", "/api/v1/companies/{cid:guid}/backups/{id:guid}/restore" },
+        { "POST", "/api/v1/tax-params/packages" },
         { "GET", "/api/v1/audit-log" },
         { "GET", "/api/v1/audit-log/verify" },
         { "POST", "/api/v1/companies" },
@@ -134,6 +135,7 @@ public class PermissionTests : IAsyncLifetime
             "/api/v1/companies/{cid:guid}/accounts/import-template" => new { template = "company" },
             "/api/v1/companies/{cid:guid}/backup-settings" => new { password = "backup-pass-1" },
             "/api/v1/companies/{cid:guid}/backups/{id:guid}/restore" => new { confirm = true },
+            "/api/v1/tax-params/packages" => new { keyId = "x", payload = "", signature = "" },
             _ => new { },
         };
         using var request = new HttpRequestMessage(new HttpMethod(method), url);

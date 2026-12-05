@@ -97,6 +97,13 @@ docs/                             規格文件
 - 沙盒帳套是 `companies.sandbox_of` 不為空的公司：唯讀（409 `SANDBOX_READONLY`，寫入端點要呼叫 `CompanyGuard.EnsureWritableAsync`）、不計入試用版公司數、同一家公司只保留一個。
 - 還原正式帳套前會自動做一份 `pre_restore` 備份，可用它復原。
 
+## 法規參數（A10）
+
+- 程式裡需要稅率、基本工資等數字時，一律用 `TaxParamService.GetDecimalAsync(key, 日期)`；找不到回 422 `TAX_PARAM_MISSING`，不得用預設值代替。鍵名常數在 `Core.TaxParams.TaxParamKeys`。
+- 參數值是 JSON：數字一律寫成字串（`"0.05"`）。
+- 內建參數在 `Core.TaxParams.BuiltInTaxParams`（套件 id `builtin-…`），API 啟動時安裝一次。改內建值要換新的套件 id，否則已安裝的資料庫不會更新。
+- 年度更新包（`.lltax`）用 `tools/tax-params/sign.mjs` 以 Ed25519 簽章，公鑰放在 `TaxParamSigningKeys.Production`；`POST /tax-params/packages` 驗章後匯入（system.update）。私鑰（`*.pem`）絕不進 repo。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

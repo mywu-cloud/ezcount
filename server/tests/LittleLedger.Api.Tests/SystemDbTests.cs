@@ -74,7 +74,9 @@ public class SystemDbTests : IAsyncLifetime
             new { roleId = BuiltInRoles.AdministratorId }, ApiFactory.Json);
 
         using var scope = _factory.Services.CreateScope();
-        var log = await Db(scope).AuditLog.OrderBy(x => x.Id).ToListAsync();
+        var all = await Db(scope).AuditLog.OrderBy(x => x.Id).ToListAsync();
+        Assert.Equal("import tax_params", $"{all[0].Action} {all[0].Entity}"); // built-in parameters at start-up
+        var log = all.Skip(1).ToList();
         Assert.Equal(
             ["create user", "login user", "create company", "create user_company_role", "create user", "create user_company_role"],
             log.Select(x => $"{x.Action} {x.Entity}"));
@@ -84,7 +86,7 @@ public class SystemDbTests : IAsyncLifetime
         Assert.DoesNotContain(log, x => (x.After ?? "").Contains("argon2", StringComparison.OrdinalIgnoreCase));
 
         var prev = AuditHash.Genesis;
-        foreach (var entry in log)
+        foreach (var entry in all)
         {
             Assert.Equal(prev, entry.PrevHash);
             var record = new AuditRecord(entry.CompanyId, entry.UserId, entry.At, entry.Device, entry.Action,

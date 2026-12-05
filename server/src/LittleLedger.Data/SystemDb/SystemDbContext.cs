@@ -17,6 +17,8 @@ public sealed class SystemDbContext(DbContextOptions<SystemDbContext> options) :
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
     public DbSet<AuthSession> AuthSessions => Set<AuthSession>();
     public DbSet<BackupRecord> Backups => Set<BackupRecord>();
+    public DbSet<TaxParamRow> TaxParams => Set<TaxParamRow>();
+    public DbSet<TaxParamPackageRecord> TaxParamPackages => Set<TaxParamPackageRecord>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -125,6 +127,25 @@ public sealed class SystemDbContext(DbContextOptions<SystemDbContext> options) :
             e.Property(x => x.AppVersion).HasMaxLength(20);
             e.HasIndex(x => new { x.CompanyId, x.CreatedAt });
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId);
+        });
+
+        b.Entity<TaxParamRow>(e =>
+        {
+            e.ToTable("tax_params");
+            e.Property(x => x.Key).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Value).IsRequired();
+            e.Property(x => x.Source).HasMaxLength(200).IsRequired();
+            e.Property(x => x.PackageId).HasMaxLength(50).IsRequired();
+            e.HasIndex(x => new { x.Key, x.EffectiveFrom }).IsUnique();
+        });
+
+        b.Entity<TaxParamPackageRecord>(e =>
+        {
+            e.ToTable("tax_param_packages");
+            e.HasKey(x => x.PackageId);
+            e.Property(x => x.PackageId).HasMaxLength(50);
+            e.Property(x => x.Origin).HasMaxLength(10);
+            e.Property(x => x.Description).HasMaxLength(200);
         });
 
         b.Entity<AuthSession>(e =>

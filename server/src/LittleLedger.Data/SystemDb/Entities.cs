@@ -162,3 +162,30 @@ public sealed class AuthSession
     public DateTimeOffset? RevokedAt { get; set; }
     public string? RevokedReason { get; set; }
 }
+
+/// <summary>tax_params: a regulated value for a period. Global (same law for every company).</summary>
+public sealed class TaxParamRow
+{
+    public Guid Id { get; set; }
+    public string Key { get; set; } = "";
+    /// <summary>JSON; decimals as strings.</summary>
+    public string Value { get; set; } = "";
+    public DateOnly EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+    public string Source { get; set; } = "";
+    /// <summary>Package that last set this row.</summary>
+    public string PackageId { get; set; } = "";
+}
+
+/// <summary>An installed tax-parameter package (built into the program or imported).</summary>
+public sealed class TaxParamPackageRecord
+{
+    public string PackageId { get; set; } = "";
+    public DateTimeOffset IssuedAt { get; set; }
+    public DateTimeOffset InstalledAt { get; set; }
+    public Guid? InstalledBy { get; set; }
+    /// <summary>builtin | import</summary>
+    public string Origin { get; set; } = "";
+    public string Description { get; set; } = "";
+    public int ParamCount { get; set; }
+}

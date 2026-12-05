@@ -3,6 +3,9 @@
     <RootNamespace>LittleLedger.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="LittleLedger.Core.Tests" />
   </ItemGroup>
 </Project>

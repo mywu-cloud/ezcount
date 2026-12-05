@@ -24,3 +24,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Signing keys (tax-parameter packages, licences): never commit
+*.pem

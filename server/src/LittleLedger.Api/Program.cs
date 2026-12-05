@@ -2,6 +2,7 @@ using LittleLedger.Api;
 using LittleLedger.Api.Features.Accounts;
 using LittleLedger.Api.Features.Audit;
 using LittleLedger.Api.Features.Backups;
+using LittleLedger.Api.Features.TaxParams;
 using LittleLedger.Api.Features.Auth;
 using LittleLedger.Api.Features.Setup;
 using LittleLedger.Data.Security;
@@ -32,6 +33,8 @@ builder.Services.AddSingleton<FieldProtector>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<PermissionService>();
 builder.Services.AddScoped<BackupService>();
+builder.Services.AddScoped<TaxParamService>();
+builder.Services.AddSingleton<ITaxParamTrust, ProductionTaxParamTrust>();
 builder.Services.AddHostedService<ScheduledBackupService>();
 builder.Services.AddAuthentication(BearerAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, BearerAuthenticationHandler>(BearerAuthenticationHandler.SchemeName, null);
@@ -42,6 +45,8 @@ builder.Services.AddAuthorizationBuilder()
 var app = builder.Build();
 
 await app.Services.MigrateSystemDbAsync();
+await using (var scope = app.Services.CreateAsyncScope())
+    await scope.ServiceProvider.GetRequiredService<TaxParamService>().EnsureBuiltInAsync();
 
 app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = ApiErrors.HandleAsync });
 app.UseSidecar();
@@ -57,6 +62,7 @@ app.MapRoleEndpoints();
 app.MapAuditEndpoints();
 app.MapAccountEndpoints();
 app.MapBackupEndpoints();
+app.MapTaxParamEndpoints();
 
 app.Run();
 
