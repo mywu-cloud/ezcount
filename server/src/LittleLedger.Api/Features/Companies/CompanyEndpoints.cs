@@ -176,9 +176,14 @@ public static class CompanyEndpoints
         {
             v.Check(input.OrgType is not (OrgType.Company or OrgType.Firm), "taxId", "公司與商號必須輸入統一編號。");
         }
-        else if (taxId.Length != 8 || !taxId.All(char.IsAsciiDigit))
+        else if (!taxId.All(char.IsAsciiDigit))
         {
-            v.Add("taxId", "統一編號必須是 8 位數字，請確認是否少打或多打。");
+            v.Add("taxId", "統一編號只能輸入數字。");
+        }
+        else if (taxId.Length != 8)
+        {
+            // Wording from 05-ui-spec.md 用語與格式.
+            v.Add("taxId", taxId.Length < 8 ? $"統一編號應為 8 碼數字，目前只有 {taxId.Length} 碼" : $"統一編號應為 8 碼數字，目前有 {taxId.Length} 碼");
         }
         else
         {

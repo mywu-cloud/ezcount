@@ -103,7 +103,7 @@ public class CompanyTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.ReadJsonAsync();
         Assert.Equal("VALIDATION_FAILED", problem.GetProperty("code").GetString());
-        Assert.Equal("統一編號必須是 8 位數字，請確認是否少打或多打。",
+        Assert.Equal("統一編號應為 8 碼數字，目前只有 7 碼",
             problem.GetProperty("errors").GetProperty("taxId")[0].GetString());
     }
 

@@ -13,14 +13,18 @@
     "tokens:check": "node scripts/gen-tokens.mjs --check",
     "tauri": "tauri",
     "sidecar": "node scripts/build-sidecar.mjs",
-    "sidecar:smoke": "node scripts/smoke-sidecar.mjs"
+    "sidecar:smoke": "node scripts/smoke-sidecar.mjs",
+    "e2e": "playwright test"
   },
   "dependencies": {
+    "@microsoft/signalr": "^11.0.0",
     "@tauri-apps/api": "^2.13.0",
+    "decimal.js": "^10.6.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tauri-apps/cli": "^2.13.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

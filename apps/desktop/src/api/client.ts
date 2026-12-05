@@ -25,9 +25,15 @@ export function getApiEndpoint(): Promise<ApiEndpoint> {
   return endpointPromise;
 }
 
+/**
+ * Plain browser: VITE_API_URL, or same origin when it is empty (the Vite dev server and
+ * `vite preview` proxy /api and /hubs to the API; see vite.config.ts).
+ */
 function browserEndpoint(): ApiEndpoint {
-  const baseUrl = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:5012";
-  return { baseUrl, port: Number(new URL(baseUrl).port), token: import.meta.env.VITE_API_TOKEN ?? "" };
+  const configured = import.meta.env.VITE_API_URL;
+  const baseUrl = configured === undefined ? "http://127.0.0.1:5012" : configured.replace(/\/$/, "");
+  const url = new URL(baseUrl || "/", globalThis.location?.href ?? "http://localhost/");
+  return { baseUrl, port: Number(url.port), token: import.meta.env.VITE_API_TOKEN ?? "" };
 }
 
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {

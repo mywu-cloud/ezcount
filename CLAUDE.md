@@ -45,6 +45,8 @@ docs/                             規格文件
 - Sidecar 煙霧測試：`pnpm --dir apps/desktop sidecar:smoke <littleledger-server 路徑>`
 - 桌面開發：`pnpm --dir apps/desktop tauri dev`（開啟主視窗，自動啟動 API sidecar；狀態列顯示連線狀態）
 - 前端測試：`pnpm --dir apps/desktop test`
+- 端到端測試：`pnpm --dir apps/desktop exec playwright install chromium` 後 `pnpm --dir apps/desktop e2e`（自動以空資料夾啟動 API 與 Vite；本機沒有內建 Chromium 時可設 `PW_CHANNEL=chrome` 改用已安裝的 Chrome）
+- 瀏覽器開發：API 用 `dotnet run` 啟動後，`VITE_API_URL= pnpm --dir apps/desktop dev`（空字串表示同源，由 Vite 代理 `/api`、`/hubs`；目標用 `LL_API_PROXY` 指定，預設 `http://127.0.0.1:5012`）
 - 設計 tokens：改 `design/tokens.json` 後執行 `pnpm --dir apps/desktop tokens` 重新產生 `src/styles/tokens.css`（CI 會檢查）
 - 桌面打包：`pnpm --dir apps/desktop tauri build`；CI 的 `Package` 工作流程（手動觸發或推 `v*` 標籤）產出 MSI／DMG，有簽章 secrets 才簽章與公證（清單見 `.github/workflows/package.yml` 開頭）
 
@@ -120,6 +122,14 @@ docs/                             規格文件
 - 筆數變動後呼叫 `Notifier.TrialUpdatedAsync` 廣播 `trial.updated`。
 - SignalR 中樞在 `/hubs/notify`：連線後呼叫 `JoinCompany(cid)`（伺服器檢查成員資格）。瀏覽器的 WebSocket 不能帶標頭，所以 `/hubs` 路徑可用查詢字串 `access_token`、`sidecar_token` 帶權杖。
 - 前端狀態列元件 `TrialIndicator`（一般／16–19 筆提醒色／已滿），登入流程完成後（A7）接到 `AppShell`。
+
+## 前端與啟用精靈（A7）
+
+- 啟動流程在 `App.tsx`：`GET /setup/status` 沒有使用者 → 啟用精靈；否則登入（含 TOTP、強制改密碼）→ 有未完成的精靈進度就接續 → 選公司 → 首頁 `AppShell`。
+- 權杖只放記憶體（`session/session.tsx`，過期時以 refresh token 換一次），不寫 localStorage；精靈進度（`features/setup/progress.ts`）存在 localStorage，不含密碼與權杖。
+- 呼叫 API 一律經 `api/http.ts` 的 `request` 或 `useSession().call`；錯誤是 `ApiError`（`title`、`detail`、`field(name)`）。
+- 前端金額用 `lib/money.ts`（decimal.js，字串進出）、民國日期 `lib/rocDate.ts`、統編 `lib/taxId.ts`（訊息與 API 相同）。
+- 共用表單元件在 `ui/Form.tsx`（`TextField`、`SelectField`、`Notice`），樣式用 tokens。
 
 ## 測試要求
 

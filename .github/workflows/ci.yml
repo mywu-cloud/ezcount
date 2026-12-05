@@ -77,6 +77,25 @@ jobs:
         working-directory: apps/desktop
         run: pnpm build
 
+      # Browser end-to-end tests against the real API (A7 啟用精靈).
+      - name: Install Playwright Chromium
+        working-directory: apps/desktop
+        run: pnpm exec playwright install chromium
+
+      - name: End-to-end tests
+        working-directory: apps/desktop
+        run: pnpm e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.os }}
+          path: |
+            apps/desktop/playwright-report
+            apps/desktop/test-results
+          if-no-files-found: ignore
+
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2

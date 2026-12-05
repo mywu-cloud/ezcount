@@ -1,22 +1,89 @@
+import { useEffect, useState } from "react";
+import { connectNotifications } from "../api/notify";
+import type { TrialStatus } from "../api/trial";
+import type { Company, TaxParamPackage } from "../api/types";
 import { useApiHealth } from "../api/useApiHealth";
+import { formatRocMonth } from "../lib/rocDate";
+import { useSession } from "../session/session";
+import { Notice } from "../ui/Form";
 import { PRODUCT_NAME } from "./product";
+import { TrialIndicator } from "./TrialIndicator";
 import "./AppShell.css";
 
+interface Props {
+  company: Company;
+  onSignOut(): void;
+}
+
 /**
- * Empty application frame (docs/05-ui-spec.md「外框」): top bar, side menu,
- * work area and status bar. Content arrives with later tasks.
+ * Application frame (docs/05-ui-spec.md「外框」): top bar, side menu, work area and the
+ * status bar 「連線狀態｜帳套｜會計期間｜法規參數版本｜試用版 已用 N／20 筆｜升級」.
  */
-export function AppShell() {
+export function AppShell({ company, onSignOut }: Props) {
   const api = useApiHealth();
+  const { session, call, signOut } = useSession();
+  const [trial, setTrial] = useState<TrialStatus | null>(null);
+  const [taxVersion, setTaxVersion] = useState<string | null>(null);
+  const [upgradeNote, setUpgradeNote] = useState(false);
+  const accessToken = session?.accessToken ?? "";
+
+  useEffect(() => {
+    let cancelled = false;
+    call<TrialStatus>(`/companies/${company.id}/trial-status`).then(({ data }) => !cancelled && setTrial(data), () => undefined);
+    call<TaxParamPackage[]>("/tax-params/packages").then(
+      ({ data }) => !cancelled && setTaxVersion(data[0]?.packageId ?? null),
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [call, company.id]);
+
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    connectNotifications(company.id, () => accessToken, setTrial).then(
+      (c) => (cancelled ? void c.stop() : (stop = () => void c.stop())),
+      () => undefined, // live updates are a convenience; the status is still fetched above
+    );
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [company.id, accessToken]);
+
+  const today = new Date();
+  const period = formatRocMonth(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`);
 
   return (
     <div className="shell">
       <header className="shell-topbar">
         <span className="shell-logo">{PRODUCT_NAME}</span>
+        <span className="shell-company">{company.shortName}</span>
+        <span className="shell-spacer" />
+        {session && <span className="shell-user">{session.user.displayName}</span>}
+        <button type="button" className="btn btn-link" onClick={() => void signOut().then(onSignOut)}>
+          登出
+        </button>
       </header>
-      <nav className="shell-sidebar" aria-label="主選單" />
+      <nav className="shell-sidebar" aria-label="主選單">
+        <ul className="shell-menu">
+          <li>
+            <a className="shell-menu-item" aria-current="page" href="#home">
+              首頁
+            </a>
+          </li>
+        </ul>
+      </nav>
       <main className="shell-main">
-        <h1 className="shell-title">歡迎使用{PRODUCT_NAME}</h1>
+        <h1 className="shell-title">首頁</h1>
+        {trial?.edition === "trial" && trial.limit !== null && (
+          <Notice tone={trial.warning || trial.full ? "warning" : "info"}>
+            試用版可建立 {trial.limit} 筆交易紀錄，已用 {trial.used} 筆
+          </Notice>
+        )}
+        {upgradeNote && <Notice>升級功能將於下一版提供，屆時輸入正式授權即可解除限制，現有資料完整保留。</Notice>}
+        <p className="shell-empty">今天還沒有記錄，收支記帳與傳票功能即將開放。</p>
       </main>
       <footer className="shell-statusbar">
         <span
@@ -31,6 +98,10 @@ export function AppShell() {
           {api.state === "offline" && "主機未連線"}
         </span>
         <span>單機模式</span>
+        <span>帳套：{company.shortName}</span>
+        <span>會計期間：{period}</span>
+        {taxVersion && <span>法規參數：{taxVersion}</span>}
+        <TrialIndicator status={trial} onUpgrade={() => setUpgradeNote(true)} />
       </footer>
     </div>
   );
