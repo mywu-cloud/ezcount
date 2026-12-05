@@ -1,7 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <RootNamespace>LittleLedger.Api</RootNamespace>
+    <AssemblyName>littleledger-server</AssemblyName>
   </PropertyGroup>
+
+  <!-- Sidecar publish: dotnet publish -c Release -r <rid> -p:SidecarPublish=true -->
+  <PropertyGroup Condition="'$(SidecarPublish)' == 'true'">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LittleLedger.Api.Tests" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\LittleLedger.Core\LittleLedger.Core.csproj" />
     <ProjectReference Include="..\LittleLedger.Data\LittleLedger.Data.csproj" />

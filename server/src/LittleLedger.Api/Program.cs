@@ -1,8 +1,12 @@
 using LittleLedger.Api;
+using LittleLedger.Api.Sidecar;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddSidecar(args);
+
 var app = builder.Build();
 
+app.UseSidecar();
 app.MapHealthEndpoints();
 
 app.Run();

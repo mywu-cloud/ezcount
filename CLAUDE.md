@@ -39,10 +39,19 @@ docs/                             規格文件
 - 後端：`dotnet build server/LittleLedger.sln`、`dotnet test server/LittleLedger.sln`
 - 單獨啟動 API：`dotnet run --project server/src/LittleLedger.Api`（健康檢查 `GET /api/v1/health`）
 - 前端安裝：`pnpm --dir apps/desktop install`
-- 桌面開發：`pnpm --dir apps/desktop tauri dev`（開啟主視窗）
+- 建置 API sidecar：`pnpm --dir apps/desktop sidecar`（Release 加 `--release`；放到 `src-tauri/binaries/`，`tauri dev`／`tauri build` 會自動執行）。非標準平台可用 `LL_DOTNET_RID` 指定 .NET RID
+- Sidecar 煙霧測試：`pnpm --dir apps/desktop sidecar:smoke <littleledger-server 路徑>`
+- 桌面開發：`pnpm --dir apps/desktop tauri dev`（開啟主視窗，自動啟動 API sidecar；狀態列顯示連線狀態）
 - 前端測試：`pnpm --dir apps/desktop test`
 - 設計 tokens：改 `design/tokens.json` 後執行 `pnpm --dir apps/desktop tokens` 重新產生 `src/styles/tokens.css`（CI 會檢查）
-- 桌面打包：`pnpm --dir apps/desktop tauri build`
+- 桌面打包：`pnpm --dir apps/desktop tauri build`；CI 的 `Package` 工作流程（手動觸發或推 `v*` 標籤）產出 MSI／DMG，有簽章 secrets 才簽章與公證（清單見 `.github/workflows/package.yml` 開頭）
+
+## 單機模式 sidecar 協定
+
+- Tauri 以 `littleledger-server --sidecar` 啟動 API；API 只聽 `127.0.0.1` 隨機埠，產生一次性權杖。
+- API 就緒後在 stdout 輸出一行 `LITTLELEDGER_READY {"port":…,"token":"…"}`；其他日誌一律走 stderr。
+- 前端以 `invoke("api_endpoint")` 取得端點，每個請求帶 `X-LittleLedger-Token` 標頭，沒有或錯誤回 401。
+- 關閉 App 時 Tauri 對 stdin 寫入 `shutdown`，API 正常結束（日後會在此完成寫入與 WAL checkpoint）；5 秒內未結束才強制終止。stdin 關閉（主程式異常結束）時 API 也會自行結束。
 
 ## 測試要求
 

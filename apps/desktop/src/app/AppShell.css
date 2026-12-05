@@ -57,3 +57,24 @@
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
 }
+
+.shell-connection {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.shell-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-muted);
+}
+
+.shell-connection[data-state="online"] .shell-dot {
+  background: var(--color-success);
+}
+
+.shell-connection[data-state="offline"] .shell-dot {
+  background: var(--color-danger);
+}

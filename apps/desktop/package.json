@@ -11,7 +11,9 @@
     "typecheck": "tsc -b",
     "tokens": "node scripts/gen-tokens.mjs",
     "tokens:check": "node scripts/gen-tokens.mjs --check",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "sidecar": "node scripts/build-sidecar.mjs",
+    "sidecar:smoke": "node scripts/smoke-sidecar.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

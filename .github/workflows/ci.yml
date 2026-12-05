@@ -76,5 +76,16 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri
 
-      - name: Tauri (Rust) build
-        run: cargo build --manifest-path apps/desktop/src-tauri/Cargo.toml --locked
+      - name: Build API sidecar
+        working-directory: apps/desktop
+        run: pnpm sidecar
+
+      - name: Sidecar smoke test
+        shell: bash
+        working-directory: apps/desktop
+        run: node scripts/smoke-sidecar.mjs src-tauri/binaries/littleledger-server-*
+
+      - name: Tauri (Rust) build + test
+        run: |
+          cargo build --manifest-path apps/desktop/src-tauri/Cargo.toml --locked
+          cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked

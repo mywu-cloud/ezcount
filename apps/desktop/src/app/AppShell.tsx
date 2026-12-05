@@ -1,3 +1,4 @@
+import { useApiHealth } from "../api/useApiHealth";
 import { PRODUCT_NAME } from "./product";
 import "./AppShell.css";
 
@@ -6,6 +7,8 @@ import "./AppShell.css";
  * work area and status bar. Content arrives with later tasks.
  */
 export function AppShell() {
+  const api = useApiHealth();
+
   return (
     <div className="shell">
       <header className="shell-topbar">
@@ -15,7 +18,18 @@ export function AppShell() {
       <main className="shell-main">
         <h1 className="shell-title">歡迎使用{PRODUCT_NAME}</h1>
       </main>
-      <footer className="shell-statusbar" role="status">
+      <footer className="shell-statusbar">
+        <span
+          className="shell-connection"
+          role="status"
+          data-state={api.state}
+          title={api.state === "offline" ? api.reason : undefined}
+        >
+          <span className="shell-dot" aria-hidden="true" />
+          {api.state === "online" && "已連線"}
+          {api.state === "connecting" && "連線中…"}
+          {api.state === "offline" && "主機未連線"}
+        </span>
         <span>單機模式</span>
       </footer>
     </div>
