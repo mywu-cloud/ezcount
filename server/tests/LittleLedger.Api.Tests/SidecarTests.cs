@@ -6,8 +6,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace LittleLedger.Api.Tests;
 
-public class SidecarTests(WebApplicationFactory<Program> baseFactory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public class SidecarTests(ApiFactory baseFactory)
+    : IClassFixture<ApiFactory>
 {
     private const string Token = "test-token-123";
 

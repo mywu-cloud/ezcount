@@ -33,7 +33,14 @@ jobs:
         run: dotnet build server/LittleLedger.sln -c Release
 
       - name: dotnet test
-        run: dotnet test server/LittleLedger.sln -c Release --no-build --logger "trx" --results-directory server/TestResults
+        run: dotnet test server/LittleLedger.sln -c Release --no-build --logger "trx" --results-directory server/TestResults --collect:"XPlat Code Coverage"
+
+      - name: LittleLedger.Core coverage ≥ 90%
+        shell: bash
+        run: |
+          # Measured by the Core unit tests alone (the report that does not include the API assembly).
+          report=$(grep -L 'package name="littleledger-server"' $(find server/TestResults -name coverage.cobertura.xml) | head -1)
+          node tools/check-coverage.mjs "$report" LittleLedger.Core 90
 
       - name: Upload test results
         if: always()

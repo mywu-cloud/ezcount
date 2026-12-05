@@ -1,0 +1,158 @@
+using System.Globalization;
+using LittleLedger.Api.Infrastructure;
+using LittleLedger.Core.Domain;
+using LittleLedger.Core.Trial;
+using LittleLedger.Core.Validation;
+using LittleLedger.Data;
+using LittleLedger.Data.SystemDb;
+using Microsoft.EntityFrameworkCore;
+
+namespace LittleLedger.Api.Features.Companies;
+
+// Authentication (A4) and the system.update permission check (A5) are added by later tasks.
+public static class CompanyEndpoints
+{
+    public static IEndpointRouteBuilder MapCompanyEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/v1/companies").WithTags("Companies");
+        group.MapGet("/", ListAsync);
+        group.MapPost("/", CreateAsync);
+        group.MapGet("/{cid:guid}", GetAsync);
+        group.MapPut("/{cid:guid}", UpdateAsync);
+        return app;
+    }
+
+    private static async Task<IResult> ListAsync(SystemDbContext db, CancellationToken ct)
+    {
+        var companies = await db.Companies.AsNoTracking().OrderBy(c => c.Name).ToListAsync(ct);
+        return Results.Ok(companies.Select(CompanyDto.From));
+    }
+
+    private static async Task<IResult> GetAsync(Guid cid, SystemDbContext db, HttpResponse response, CancellationToken ct)
+    {
+        var company = await db.Companies.AsNoTracking().FirstOrDefaultAsync(c => c.Id == cid, ct)
+                      ?? throw ApiErrors.NotFound("公司");
+        Versioning.SetETag(response, company.Version);
+        return Results.Ok(CompanyDto.From(company));
+    }
+
+    private static async Task<IResult> CreateAsync(
+        CompanyInput input,
+        SystemDbContext db,
+        AuditWriter audit,
+        IEditionProvider editions,
+        StorageOptions storage,
+        TimeProvider clock,
+        HttpResponse response,
+        CancellationToken ct)
+    {
+        Validate(input);
+        var edition = await editions.GetCurrentEditionAsync(ct);
+
+        var company = await db.InWriteTransactionAsync(async () =>
+        {
+            TrialGuard.EnsureCanCreateCompany(edition, await db.Companies.CountAsync(ct));
+
+            var now = clock.GetUtcNow();
+            var id = Guid.CreateVersion7();
+            var entity = new Company
+            {
+                Id = id,
+                Edition = edition,
+                DbLocation = storage.CompanyBookPath(id),
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
+            Apply(entity, input);
+            db.Companies.Add(entity);
+            await db.SaveChangesAsync(ct);
+            await audit.AppendAsync("create", "company", id.ToString(), null, CompanyDto.From(entity), companyId: id, ct: ct);
+            return entity;
+        }, ct);
+
+        Versioning.SetETag(response, company.Version);
+        return Results.Created($"/api/v1/companies/{company.Id}", CompanyDto.From(company));
+    }
+
+    private static async Task<IResult> UpdateAsync(
+        Guid cid,
+        CompanyInput input,
+        SystemDbContext db,
+        AuditWriter audit,
+        TimeProvider clock,
+        HttpRequest request,
+        HttpResponse response,
+        CancellationToken ct)
+    {
+        var expectedVersion = Versioning.RequireIfMatch(request);
+        Validate(input);
+
+        var company = await db.InWriteTransactionAsync(async () =>
+        {
+            var entity = await db.Companies.FirstOrDefaultAsync(c => c.Id == cid, ct) ?? throw ApiErrors.NotFound("公司");
+            if (entity.Version != expectedVersion) throw ApiErrors.VersionConflict();
+
+            var before = CompanyDto.From(entity);
+            Apply(entity, input);
+            entity.UpdatedAt = clock.GetUtcNow();
+            entity.Version++;
+            await db.SaveChangesAsync(ct);
+            await audit.AppendAsync("update", "company", cid.ToString(), before, CompanyDto.From(entity), companyId: cid, ct: ct);
+            return entity;
+        }, ct);
+
+        Versioning.SetETag(response, company.Version);
+        return Results.Ok(CompanyDto.From(company));
+    }
+
+    private static void Apply(Company c, CompanyInput input)
+    {
+        c.Name = input.Name!.Trim();
+        c.ShortName = input.ShortName!.Trim();
+        c.TaxId = Validator.Clean(input.TaxId);
+        c.TaxRegNo = Validator.Clean(input.TaxRegNo);
+        c.OrgType = input.OrgType!.Value;
+        c.VatType = input.VatType!.Value;
+        c.OwnerName = Validator.Clean(input.OwnerName);
+        c.Phone = Validator.Clean(input.Phone);
+        c.Address = Validator.Clean(input.Address);
+        c.FiscalStartMonth = input.FiscalStartMonth ?? 1;
+        c.StartPeriod = input.StartPeriod!.Trim();
+    }
+
+    internal static void Validate(CompanyInput input)
+    {
+        var v = new Validator()
+            .Required(input.Name, "name", "公司名稱", 100)
+            .Required(input.ShortName, "shortName", "簡稱", 20)
+            .Optional(input.OwnerName, "ownerName", "負責人", 100)
+            .Optional(input.Phone, "phone", "電話", 30)
+            .Optional(input.Address, "address", "營業地址", 200)
+            .Check(input.OrgType is not null, "orgType", "請選擇組織型態。")
+            .Check(input.VatType is not null, "vatType", "請選擇營業稅類型。")
+            .Check(input.FiscalStartMonth is null or >= 1 and <= 12, "fiscalStartMonth", "會計年度起始月必須是 1 到 12。");
+
+        var taxId = Validator.Clean(input.TaxId);
+        if (taxId is null)
+        {
+            v.Check(input.OrgType is not (OrgType.Company or OrgType.Firm), "taxId", "公司與商號必須輸入統一編號。");
+        }
+        else if (taxId.Length != 8 || !taxId.All(char.IsAsciiDigit))
+        {
+            v.Add("taxId", "統一編號必須是 8 位數字，請確認是否少打或多打。");
+        }
+        else
+        {
+            v.Check(TaxIdValidator.IsValid(taxId), "taxId", "統一編號檢查碼不正確，請對照營業登記資料重新輸入。");
+        }
+
+        var taxRegNo = Validator.Clean(input.TaxRegNo);
+        v.Check(taxRegNo is null || (taxRegNo.Length == 9 && taxRegNo.All(char.IsAsciiDigit)), "taxRegNo", "稅籍編號必須是 9 位數字。");
+
+        var period = Validator.Clean(input.StartPeriod);
+        v.Check(period is not null && DateOnly.TryParseExact(period + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
+            "startPeriod", "請以 YYYY-MM 格式輸入啟用月份，例如 2026-01。");
+
+        v.ThrowIfInvalid();
+    }
+}

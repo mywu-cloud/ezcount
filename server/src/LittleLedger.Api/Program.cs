@@ -1,13 +1,35 @@
 using LittleLedger.Api;
+using LittleLedger.Api.Features.Companies;
+using LittleLedger.Api.Features.Roles;
+using LittleLedger.Api.Features.Users;
+using LittleLedger.Api.Infrastructure;
+using LittleLedger.Api.Security;
 using LittleLedger.Api.Sidecar;
+using LittleLedger.Data;
+using LittleLedger.Data.SystemDb;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddSidecar(args);
 
+builder.Services.AddSingleton(sp =>
+    sp.GetRequiredService<IConfiguration>().GetSection(StorageOptions.Section).Get<StorageOptions>() ?? new StorageOptions());
+builder.Services.AddSystemDb();
+builder.Services.AddSingleton<IEditionProvider, TrialEditionProvider>();
+builder.Services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
+builder.Services.ConfigureHttpJsonOptions(o => JsonSetup.Configure(o.SerializerOptions));
+builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
+builder.Services.AddProblemDetails();
+
 var app = builder.Build();
 
+await app.Services.MigrateSystemDbAsync();
+
+app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = ApiErrors.HandleAsync });
 app.UseSidecar();
 app.MapHealthEndpoints();
+app.MapCompanyEndpoints();
+app.MapUserEndpoints();
+app.MapRoleEndpoints();
 
 app.Run();
 

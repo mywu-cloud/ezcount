@@ -43,3 +43,14 @@
 - 2026-12-05｜A2：macOS 安裝檔架構｜CI 的 macos-latest 為 Apple Silicon，暫時只出 arm64 DMG；Intel／universal 版待確認需求。
 - 2026-12-05｜A2：macOS 公證｜.NET self-contained sidecar 在 hardened runtime 下需要 `allow-jit` 等 entitlements（見 `src-tauri/Entitlements.plist`）；尚無 Apple 憑證，簽章與公證流程要等有憑證後實測。
 - 2026-12-05｜A2：「安裝後開啟」的自動驗證範圍｜CI 實際安裝 MSI／掛載 DMG，並對安裝後的 API 執行檔做健康檢查與 shutdown 測試；「關閉視窗後 API 結束」在 Linux 以 `tauri dev` 實測通過，Windows／macOS 的 GUI 端對端測試併入 B11（Playwright）。
+- 2026-12-05｜A3：角色維護端點（`POST /roles`、`PUT /roles/{id}/permissions`）沒有分配到任務｜A3 只做 `GET /roles`（指派角色時需要）；建議併入 A5 權限中介層。
+- 2026-12-05｜A3：權限矩陣沒有「系統」欄｜`system.*` 只給系統管理員；其他 6 個預設角色都沒有系統權限（查帳者看稽核日誌需要 `system.view`，待 A5／A6 確認是否加給查帳者）。
+- 2026-12-05｜A3：A3 的端點還沒有登入與權限檢查｜登入在 A4、權限在 A5；目前只靠 sidecar 一次性權杖擋住外部連線。A5 完成前不得發佈。
+- 2026-12-05｜A3：SQLite 的金額欄位型別｜SQLite 存 TEXT（`"50000.00"`）。若宣告 `NUMERIC(18,2)`，SQLite 會把它轉成浮點數 REAL，違反守則第 1 條；因此金額加總要在 C# 以 `decimal` 計算，不在 SQL 內 SUM。PostgreSQL 提供者加入時用 `NUMERIC(18,2)`。
+- 2026-12-05｜A3：試用版 3 位使用者是否含停用帳號｜含。停用不釋放名額，避免「停用再新增」繞過限制（比照作廢不釋放）。
+- 2026-12-05｜A3：規格沒有列的錯誤碼｜新增 404 `NOT_FOUND`、428 `IF_MATCH_REQUIRED`（修改時缺少 If-Match）；帳號重複用 400 `VALIDATION_FAILED`（`errors.username`），不另立代碼。
+- 2026-12-05｜A3：建立使用者時就需要存密碼｜A3 先以 Argon2id（m=19 MiB、t=2、p=1，PHC 格式）雜湊；初始密碼至少 8 字元且不得等於帳號，`must_change_password = true`。完整密碼政策、登入、鎖定、TOTP 在 A4。
+- 2026-12-05｜A3：統一編號何時必填｜公司、商號必填；執行業務、個人可空（03-data-model：「自由工作者可空」）。
+- 2026-12-05｜A3：一位使用者在同一家公司可否有多個角色｜不行。`user_company_roles` 主鍵為 (user_id, company_id)，每家公司一個角色。
+- 2026-12-05｜A3：稽核日誌何時開始寫｜守則第 5 條要求每次新增修改都要記，所以 A3 已寫入雜湊鏈並以觸發器禁止 UPDATE／DELETE；A6 補 `GET /audit-log/verify` 與查詢。登入前 `user_id` 為空，`device` 暫為 API 主機的電腦名稱。
+- 2026-12-05｜A3：帳套檔與系統庫加密｜`companies.db_location` 先填 `books/{id}.llbook`，檔案由後續任務建立（SQLCipher）。規格只要求帳套檔加密，`system.db` 暫不加密，待確認。

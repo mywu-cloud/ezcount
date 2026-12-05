@@ -38,6 +38,8 @@ docs/                             規格文件
 
 - 後端：`dotnet build server/LittleLedger.sln`、`dotnet test server/LittleLedger.sln`
 - 單獨啟動 API：`dotnet run --project server/src/LittleLedger.Api`（健康檢查 `GET /api/v1/health`）
+- 資料位置：預設 Windows `%APPDATA%\LittleLedger`、macOS `~/Library/Application Support/LittleLedger`、Linux `~/.local/share/LittleLedger`；以設定 `Storage:DataDirectory`（環境變數 `Storage__DataDirectory`）覆寫。API 啟動時自動套用遷移並切到 WAL
+- 新增系統庫遷移：`dotnet tool restore` 後 `dotnet ef migrations add <名稱> -p server/src/LittleLedger.Data -o SystemDb/Migrations --context SystemDbContext`（測試會檢查模型與遷移一致）
 - 前端安裝：`pnpm --dir apps/desktop install`
 - 建置 API sidecar：`pnpm --dir apps/desktop sidecar`（Release 加 `--release`；放到 `src-tauri/binaries/`，`tauri dev`／`tauri build` 會自動執行）。非標準平台可用 `LL_DOTNET_RID` 指定 .NET RID
 - Sidecar 煙霧測試：`pnpm --dir apps/desktop sidecar:smoke <littleledger-server 路徑>`
@@ -52,6 +54,13 @@ docs/                             規格文件
 - API 就緒後在 stdout 輸出一行 `LITTLELEDGER_READY {"port":…,"token":"…"}`；其他日誌一律走 stderr。
 - 前端以 `invoke("api_endpoint")` 取得端點，每個請求帶 `X-LittleLedger-Token` 標頭，沒有或錯誤回 401。
 - 關閉 App 時 Tauri 對 stdin 寫入 `shutdown`，API 正常結束（日後會在此完成寫入與 WAL checkpoint）；5 秒內未結束才強制終止。stdin 關閉（主程式異常結束）時 API 也會自行結束。
+
+## API 慣例（已實作）
+
+- 金額在 JSON 一律是字串（`"50000.00"`），傳數字回 400；列舉值用 snake_case（`general_401`）。
+- 修改需帶 `If-Match`（回應的 `ETag`），缺少回 428 `IF_MATCH_REQUIRED`，版本不符回 409 `VERSION_CONFLICT`。
+- 錯誤一律經 `ApiErrors`（`server/src/LittleLedger.Api/Infrastructure/ApiErrors.cs`）轉成 problem+json；欄位錯誤用 `Validator` 收集。
+- 寫入系統庫的動作都包在 `InWriteTransactionAsync`（SQLite `BEGIN IMMEDIATE`），試用版計數、寫入與 `AuditWriter.AppendAsync` 在同一個交易內。
 
 ## 測試要求
 

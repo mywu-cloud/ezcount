@@ -15,6 +15,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Konscious.Security.Cryptography.Argon2" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="LittleLedger.Api.Tests" />
   </ItemGroup>
   <ItemGroup>
