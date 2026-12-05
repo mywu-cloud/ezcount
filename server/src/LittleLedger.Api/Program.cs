@@ -3,6 +3,8 @@ using LittleLedger.Api.Features.Accounts;
 using LittleLedger.Api.Features.Audit;
 using LittleLedger.Api.Features.Backups;
 using LittleLedger.Api.Features.Journal;
+using LittleLedger.Api.Features.Trial;
+using LittleLedger.Api.Realtime;
 using LittleLedger.Api.Features.TaxParams;
 using LittleLedger.Api.Features.Auth;
 using LittleLedger.Api.Features.Setup;
@@ -35,6 +37,8 @@ builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<PermissionService>();
 builder.Services.AddScoped<BackupService>();
 builder.Services.AddScoped<TaxParamService>();
+builder.Services.AddSignalR().AddJsonProtocol(o => JsonSetup.Configure(o.PayloadSerializerOptions));
+builder.Services.AddSingleton<Notifier>();
 builder.Services.AddSingleton<ITaxParamTrust, ProductionTaxParamTrust>();
 builder.Services.AddHostedService<ScheduledBackupService>();
 builder.Services.AddAuthentication(BearerAuthenticationHandler.SchemeName)
@@ -65,6 +69,8 @@ app.MapAccountEndpoints();
 app.MapBackupEndpoints();
 app.MapTaxParamEndpoints();
 app.MapJournalEntryEndpoints();
+app.MapTrialEndpoints();
+app.MapHub<NotifyHub>(NotifyHub.Path);
 
 app.Run();
 

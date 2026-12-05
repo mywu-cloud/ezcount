@@ -35,3 +35,43 @@ public class TrialGuardTests
         TrialGuard.EnsureCanCreateUser(edition, 50);
     }
 }
+
+public class TrialRecordLimitTests
+{
+    [Fact]
+    public void Twentieth_record_is_allowed_and_the_twenty_first_is_not()
+    {
+        TrialGuard.EnsureCanCreate(Edition.Trial, 19);
+        var e = Assert.Throws<TrialLimitExceededException>(() => TrialGuard.EnsureCanCreate(Edition.Trial, 20));
+        Assert.Equal("TRIAL_LIMIT_REACHED", e.Code);
+        Assert.Equal("試用版已達 20 筆上限", e.Title);
+        Assert.Equal("試用版最多可建立 20 筆交易紀錄。輸入正式授權序號後即可繼續使用，現有資料會完整保留。", e.Message);
+        Assert.Equal((20, 20), (e.Used, e.Limit));
+        TrialGuard.EnsureCanCreate(Edition.Business, 1000);
+    }
+
+    [Theory]
+    [InlineData(0, 20, false, false)]
+    [InlineData(15, 5, false, false)]
+    [InlineData(16, 4, true, false)]
+    [InlineData(19, 1, true, false)]
+    [InlineData(20, 0, false, true)]
+    [InlineData(23, 0, false, true)]
+    public void Status_for_the_status_bar(int used, int remaining, bool warning, bool full)
+    {
+        var s = TrialGuard.Status(Edition.Trial, used);
+        Assert.Equal(20, s.Limit);
+        Assert.Equal(remaining, s.Remaining);
+        Assert.Equal(warning, s.IsWarning);
+        Assert.Equal(full, s.IsFull);
+    }
+
+    [Fact]
+    public void Licensed_editions_have_no_limit()
+    {
+        var s = TrialGuard.Status(Edition.Pro, 57);
+        Assert.Null(s.Limit);
+        Assert.Null(s.Remaining);
+        Assert.False(s.IsWarning || s.IsFull);
+    }
+}

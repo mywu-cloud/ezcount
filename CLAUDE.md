@@ -113,6 +113,14 @@ docs/                             規格文件
 - 客戶端產生 Guid 主鍵的子資料（例如分錄）要用 `DbSet.AddRange` 明確加入，否則 EF 會當成既有列更新。
 - 查詢參數的列舉值用 `SnakeCase.TryParse` 自行解析（minimal API 的列舉綁定區分大小寫）。
 
+## 試用版計數（T1）
+
+- 建立任何「交易紀錄」（手動傳票、B3 簡易記帳、B4 起的單據）時，在帳套庫的寫入交易內先呼叫 `TrialGuard.EnsureCanCreate(edition, await TrialCounter.CountAsync(book))`，超過回 402 `TRIAL_LIMIT_REACHED`。新增計入的資料表時，要把它加進 `TrialCounter`。
+- 計數即時查詢 `counts_toward_trial = true`，不存計數器；刪除草稿釋放名額、作廢不釋放。
+- 筆數變動後呼叫 `Notifier.TrialUpdatedAsync` 廣播 `trial.updated`。
+- SignalR 中樞在 `/hubs/notify`：連線後呼叫 `JoinCompany(cid)`（伺服器檢查成員資格）。瀏覽器的 WebSocket 不能帶標頭，所以 `/hubs` 路徑可用查詢字串 `access_token`、`sidecar_token` 帶權杖。
+- 前端狀態列元件 `TrialIndicator`（一般／16–19 筆提醒色／已滿），登入流程完成後（A7）接到 `AppShell`。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

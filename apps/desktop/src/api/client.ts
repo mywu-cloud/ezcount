@@ -34,6 +34,7 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   const endpoint = await getApiEndpoint();
   const headers = new Headers(init.headers);
   if (endpoint.token) headers.set(TOKEN_HEADER, endpoint.token);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   return fetch(endpoint.baseUrl + path, { ...init, headers });
 }
 

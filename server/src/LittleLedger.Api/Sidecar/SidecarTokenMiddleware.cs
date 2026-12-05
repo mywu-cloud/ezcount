@@ -12,6 +12,9 @@ public sealed class SidecarTokenMiddleware(RequestDelegate next, IOptions<Sideca
     public async Task InvokeAsync(HttpContext context)
     {
         var supplied = context.Request.Headers[SidecarOptions.TokenHeader].ToString();
+        // WebSocket upgrades from a browser cannot carry custom headers.
+        if (supplied.Length == 0 && context.Request.Path.StartsWithSegments("/hubs"))
+            supplied = context.Request.Query["sidecar_token"].ToString();
         if (_expected.Length == 0 || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(supplied), _expected))
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;

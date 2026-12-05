@@ -25,8 +25,10 @@ public sealed class BearerAuthenticationHandler(
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var header = Request.Headers.Authorization.ToString();
-        if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return AuthenticateResult.NoResult();
-        var token = header["Bearer ".Length..].Trim();
+        string token;
+        if (header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) token = header["Bearer ".Length..].Trim();
+        else if (Request.Path.StartsWithSegments("/hubs") && Request.Query["access_token"].ToString() is { Length: > 0 } q) token = q;
+        else return AuthenticateResult.NoResult();
         if (!token.StartsWith(AuthTokens.AccessPrefix, StringComparison.Ordinal)) return AuthenticateResult.Fail("not an access token");
 
         var hash = AuthTokens.Hash(token);

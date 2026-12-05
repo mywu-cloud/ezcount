@@ -1,6 +1,9 @@
 using System.Security.Claims;
 using LittleLedger.Api.Features.Accounts;
 using LittleLedger.Api.Features.Companies;
+using LittleLedger.Api.Features.Trial;
+using LittleLedger.Api.Realtime;
+using LittleLedger.Core.Trial;
 using LittleLedger.Api.Infrastructure;
 using LittleLedger.Api.Security;
 using LittleLedger.Core.Accounting;
@@ -181,12 +184,15 @@ public static class JournalEntryEndpoints
 
     private static async Task<IResult> CreateAsync(
         Guid cid, JournalEntryInput input, ClaimsPrincipal principal, SystemDbContext db, CompanyBooks books, AuditWriter audit,
-        TimeProvider clock, HttpResponse response, CancellationToken ct)
+        IEditionProvider editions, Notifier notifier, TimeProvider clock, HttpResponse response, CancellationToken ct)
     {
         var (date, type, memo, lines) = Parse(input);
+        var edition = await editions.GetCurrentEditionAsync(ct);
         await using var ctx = await OpenAsync(cid, principal, db, books, forWrite: true, ct);
         var entry = await BookTransactions.RunAsync(db, ctx.Book, async () =>
         {
+            // 04-api.md: the trial check runs first, counted inside this (BEGIN IMMEDIATE) transaction.
+            if (JournalEngine.CountsTowardTrial(type)) TrialGuard.EnsureCanCreate(edition, await TrialCounter.CountAsync(ctx.Book, ct));
             await EnsurePeriodOpenAsync(ctx, date, ct);
             await ValidateLinesAsync(ctx, lines, ct);
             var now = clock.GetUtcNow();
@@ -204,22 +210,29 @@ public static class JournalEntryEndpoints
             return e;
         }, ct);
         var dto = await DtoAsync(ctx, entry, ct);
+        if (entry.CountsTowardTrial) await NotifyTrialAsync(ctx, edition, notifier, ct);
         Versioning.SetETag(response, dto.Version);
         return Results.Created($"/api/v1/companies/{cid}/journal-entries/{entry.Id}", dto);
     }
 
     private static async Task<IResult> UpdateAsync(
         Guid cid, Guid id, JournalEntryInput input, ClaimsPrincipal principal, SystemDbContext db, CompanyBooks books, AuditWriter audit,
-        TimeProvider clock, HttpRequest request, HttpResponse response, CancellationToken ct)
+        IEditionProvider editions, Notifier notifier, TimeProvider clock, HttpRequest request, HttpResponse response, CancellationToken ct)
     {
         var expected = Versioning.RequireIfMatch(request);
         var (date, type, memo, lines) = Parse(input);
+        var edition = await editions.GetCurrentEditionAsync(ct);
+        var countChanged = false;
         await using var ctx = await OpenAsync(cid, principal, db, books, forWrite: true, ct);
         var entry = await BookTransactions.RunAsync(db, ctx.Book, async () =>
         {
             var e = await LoadAsync(ctx, id, ct);
             if (e.Version != expected) throw ApiErrors.VersionConflict();
             JournalEngine.Transition(e.Status, EntryAction.Update);
+            // Turning an opening entry into a counted one uses a trial slot.
+            countChanged = e.CountsTowardTrial != JournalEngine.CountsTowardTrial(type);
+            if (!e.CountsTowardTrial && JournalEngine.CountsTowardTrial(type))
+                TrialGuard.EnsureCanCreate(edition, await TrialCounter.CountAsync(ctx.Book, ct));
             await EnsurePeriodOpenAsync(ctx, e.EntryDate, ct);
             await EnsurePeriodOpenAsync(ctx, date, ct);
             await ValidateLinesAsync(ctx, lines, ct);
@@ -240,17 +253,18 @@ public static class JournalEntryEndpoints
             await audit.AppendAsync("update", "journal_entry", id.ToString(), before, await DtoAsync(ctx, e, ct), companyId: cid, userId: ctx.UserId, ct: ct);
             return e;
         }, ct);
+        if (countChanged) await NotifyTrialAsync(ctx, edition, notifier, ct);
         return Ok(response, await DtoAsync(ctx, entry, ct));
     }
 
     /// <summary>Drafts only; deleting a draft releases its trial slot (01-product-and-trial.md).</summary>
     private static async Task<IResult> DeleteAsync(
         Guid cid, Guid id, ClaimsPrincipal principal, SystemDbContext db, CompanyBooks books, AuditWriter audit,
-        HttpRequest request, CancellationToken ct)
+        IEditionProvider editions, Notifier notifier, HttpRequest request, CancellationToken ct)
     {
         var expected = Versioning.RequireIfMatch(request);
         await using var ctx = await OpenAsync(cid, principal, db, books, forWrite: true, ct);
-        await BookTransactions.RunAsync(db, ctx.Book, async () =>
+        var counted = await BookTransactions.RunAsync(db, ctx.Book, async () =>
         {
             var e = await LoadAsync(ctx, id, ct);
             if (e.Version != expected) throw ApiErrors.VersionConflict();
@@ -260,8 +274,9 @@ public static class JournalEntryEndpoints
             ctx.Book.JournalEntries.Remove(e);
             await ctx.Book.SaveChangesAsync(ct);
             await audit.AppendAsync("delete", "journal_entry", id.ToString(), before, null, companyId: cid, userId: ctx.UserId, ct: ct);
-            return 0;
+            return e.CountsTowardTrial;
         }, ct);
+        if (counted) await NotifyTrialAsync(ctx, await editions.GetCurrentEditionAsync(ct), notifier, ct);
         return Results.NoContent();
     }
 
@@ -356,6 +371,9 @@ public static class JournalEntryEndpoints
         }, ct);
         return Ok(response, await DtoAsync(ctx, entry, ct));
     }
+
+    private static async Task NotifyTrialAsync(Ctx ctx, Edition edition, Notifier notifier, CancellationToken ct) =>
+        await notifier.TrialUpdatedAsync(ctx.Company.Id, TrialGuard.Status(edition, await TrialCounter.CountAsync(ctx.Book, ct)));
 
     private static void Touch(JournalEntry e, Ctx ctx, TimeProvider clock)
     {

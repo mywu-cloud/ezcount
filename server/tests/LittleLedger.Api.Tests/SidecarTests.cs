@@ -89,4 +89,21 @@ public class SidecarTests(ApiFactory baseFactory)
         Assert.True(a.Length >= 43);
         Assert.Matches("^[A-Za-z0-9_-]+$", a);
     }
+
+    [Fact]
+    public async Task Token_in_the_query_string_is_accepted_only_for_hubs()
+    {
+        using var client = SidecarFactory().CreateClient();
+
+        var api = await client.GetAsync($"{HealthEndpoints.Path}?sidecar_token={Token}");
+        Assert.Equal(HttpStatusCode.Unauthorized, api.StatusCode);
+
+        // Past the sidecar check, the hub itself still requires a signed-in user.
+        var hub = await client.PostAsync($"/hubs/notify/negotiate?negotiateVersion=1&sidecar_token={Token}", null);
+        Assert.Equal(HttpStatusCode.Unauthorized, hub.StatusCode);
+        Assert.NotEqual("UNAUTHENTICATED_SIDECAR", (await hub.Content.ReadAsStringAsync()));
+        var noToken = await client.PostAsync("/hubs/notify/negotiate?negotiateVersion=1", null);
+        Assert.Contains("無法驗證連線來源", await noToken.Content.ReadAsStringAsync());
+        Assert.DoesNotContain("無法驗證連線來源", await hub.Content.ReadAsStringAsync());
+    }
 }
