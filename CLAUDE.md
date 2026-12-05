@@ -1,0 +1,55 @@
+# CLAUDE.md — 小帳房開發守則
+
+這份檔案給接手寫程式的 Claude Code 與工程師。動手前先讀 `README.md` 的閱讀順序，實作依 `docs/07-tasks-trial.md` 的編號進行。
+
+## 不可違反的規則
+
+1. **金額永遠用十進位**：C# 用 `decimal`，TypeScript 用字串傳輸並以 decimal 函式庫（例如 `decimal.js`）計算，資料庫用 `NUMERIC(18,2)`（單價、數量 `NUMERIC(18,4)`）。禁止 `float`、`double`、JS `number` 參與金額運算。
+2. **傳票借貸必須平衡**：任何寫入總帳的路徑（手動傳票、單據拋轉、簡易記帳）都經過同一個會計引擎 `LittleLedger.Core`，在交易內檢查借貸合計相等，不平衡就拒絕。
+3. **用戶端不直接碰資料庫**：所有讀寫都經過 API；權限、資料範圍、試用版筆數限制一律在伺服器端檢查，前端的檢查只是提示。
+4. **已過帳資料不刪除**：只能作廢（`status = void`）或以調整傳票更正；已關帳期間拒絕任何寫入。
+5. **稽核日誌只新增**：每次新增、修改、刪除、過帳、登入、匯出都寫入 `audit_log`，含前一筆雜湊，任何人都不能改。
+6. **試用版限制在伺服器端強制**：規則見 `docs/01-product-and-trial.md`。不得只在前端隱藏按鈕。
+7. **法規數字不寫死**：稅率、級距、門檻都從 `tax_params` 依生效日讀取。
+8. **四捨五入集中管理**：營業稅、發票、薪資的進位規則只寫在 `RoundingRules` 一處。
+
+## 語言與在地化
+
+- 介面文字：繁體中文（台灣用語）。例如「傳票」「過帳」「銷項稅額」，不用「憑證」「記賬」。
+- 日期：畫面預設民國年 `115/12/05`，API 與資料庫一律 ISO 8601。
+- 金額顯示：`NT$ 12,345`，負數 `(12,345)`，**不用紅字表示負數**。
+- 程式碼、識別字、commit 訊息用英文；給使用者看的錯誤訊息用繁體中文並說明如何修正。
+
+## 專案結構（目標）
+
+```
+apps/desktop/            Tauri 2 + React + TypeScript 用戶端
+server/src/LittleLedger.Api/      ASP.NET Core API（REST + SignalR）
+server/src/LittleLedger.Core/     會計引擎、規則引擎、試用版限制（不依賴資料庫）
+server/src/LittleLedger.Data/     EF Core、遷移、SQLite／PostgreSQL 提供者
+server/tests/                     xUnit 測試
+design/tokens.json                設計 tokens（色彩、字級、間距、圓角）
+docs/                             規格文件
+```
+
+## 常用指令（建立專案後補上實際指令）
+
+- 後端：`dotnet build server`、`dotnet test server`
+- 前端：`pnpm --dir apps/desktop dev`、`pnpm --dir apps/desktop test`
+- 桌面打包：`pnpm --dir apps/desktop tauri build`
+
+## 測試要求
+
+- `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。
+- 每個 API 端點至少一個權限測試（無權限回 403）。
+- 試用版限制要有專屬測試（見 `docs/07-tasks-trial.md` 的 T 系列驗收條件）。
+- 同一組測試資料在 SQLite 與 PostgreSQL 產出的報表必須逐元一致。
+
+## 設計
+
+- 介面依 `docs/05-ui-spec.md` 與 `design/tokens.json`；顏色、字級、間距一律用 tokens，不在元件內寫死色碼。
+- 點擊範圍至少 44×44px，文字對比至少 4.5:1，所有操作可用鍵盤完成。
+
+## 不確定時
+
+規格沒寫到的地方，選最保守、最不會造成帳務錯誤的做法，並在 `docs/00-decisions.md` 的「開發中提出的問題」區新增一行，不要自行擴大範圍。
