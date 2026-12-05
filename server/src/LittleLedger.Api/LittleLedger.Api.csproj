@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>LittleLedger.Api</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LittleLedger.Core\LittleLedger.Core.csproj" />
+    <ProjectReference Include="..\LittleLedger.Data\LittleLedger.Data.csproj" />
+  </ItemGroup>
+</Project>

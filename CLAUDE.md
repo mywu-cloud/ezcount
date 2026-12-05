@@ -32,10 +32,16 @@ design/tokens.json                設計 tokens（色彩、字級、間距、圓
 docs/                             規格文件
 ```
 
-## 常用指令（建立專案後補上實際指令）
+## 常用指令
 
-- 後端：`dotnet build server`、`dotnet test server`
-- 前端：`pnpm --dir apps/desktop dev`、`pnpm --dir apps/desktop test`
+需要 .NET SDK 10（見 `server/global.json`）、Node 22＋pnpm 10、Rust stable；Linux 另需 Tauri 的系統套件（`libwebkit2gtk-4.1-dev` 等）。
+
+- 後端：`dotnet build server/LittleLedger.sln`、`dotnet test server/LittleLedger.sln`
+- 單獨啟動 API：`dotnet run --project server/src/LittleLedger.Api`（健康檢查 `GET /api/v1/health`）
+- 前端安裝：`pnpm --dir apps/desktop install`
+- 桌面開發：`pnpm --dir apps/desktop tauri dev`（開啟主視窗）
+- 前端測試：`pnpm --dir apps/desktop test`
+- 設計 tokens：改 `design/tokens.json` 後執行 `pnpm --dir apps/desktop tokens` 重新產生 `src/styles/tokens.css`（CI 會檢查）
 - 桌面打包：`pnpm --dir apps/desktop tauri build`
 
 ## 測試要求

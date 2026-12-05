@@ -34,3 +34,7 @@
 ## 開發中提出的問題
 
 （Claude Code 或工程師遇到規格沒寫清楚的地方，在此新增一行：日期、問題、暫定做法。）
+
+- 2026-12-05｜A1：「.NET LTS」指哪一版？｜採 .NET 10（2025-11 發佈的 LTS），以 `server/global.json` 鎖定 SDK 10.0.1xx。
+- 2026-12-05｜A1：規格未定義健康檢查端點｜暫定 `GET /api/v1/health`，不需登入，回 `{status, product, version}`；A2 的 sidecar 啟動檢查用這個端點。
+- 2026-12-05｜A1：Logo 未定案｜`apps/desktop/assets/app-icon.png` 為暫用圖示，定案後以 `pnpm tauri icon <新圖>` 重新產生 `src-tauri/icons/`。

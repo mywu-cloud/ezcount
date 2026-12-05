@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: build + test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      # ---------- Server (.NET) ----------
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: server/global.json
+
+      - name: dotnet build
+        run: dotnet build server/LittleLedger.sln -c Release
+
+      - name: dotnet test
+        run: dotnet test server/LittleLedger.sln -c Release --no-build --logger "trx" --results-directory server/TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-test-results-${{ matrix.os }}
+          path: server/TestResults
+          if-no-files-found: ignore
+
+      # ---------- Desktop (Tauri + React) ----------
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/desktop/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+
+      - name: pnpm install
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+
+      - name: Design tokens up to date
+        working-directory: apps/desktop
+        run: pnpm tokens:check
+
+      - name: Frontend test
+        working-directory: apps/desktop
+        run: pnpm test
+
+      - name: Frontend build
+        working-directory: apps/desktop
+        run: pnpm build
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - name: Tauri (Rust) build
+        run: cargo build --manifest-path apps/desktop/src-tauri/Cargo.toml --locked
