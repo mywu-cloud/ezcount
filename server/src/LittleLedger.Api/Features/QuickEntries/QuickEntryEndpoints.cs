@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
+using LittleLedger.Api.Features.Attachments;
 using LittleLedger.Api.Features.Banking;
 using LittleLedger.Api.Features.Journal;
 using LittleLedger.Api.Features.Trial;
@@ -24,7 +24,6 @@ public sealed record QuickEntryInput(
 
 public sealed record QuickEntryLineDto(Side Side, Guid AccountId, string AccountCode, string AccountName, decimal Amount);
 
-public sealed record AttachmentDto(Guid Id, string FileName, string Mime, long Size, DateTimeOffset UploadedAt);
 
 public sealed record QuickEntryDto(
     Guid Id, string DocNo, DateOnly Date, QuickEntryKind Kind, string? CategoryCode, string? CategoryLabel,
@@ -48,14 +47,7 @@ public sealed record QuickEntrySetupDto(IReadOnlyList<QuickEntryCategoryDto> Cat
 public static class QuickEntryEndpoints
 {
     public const string SourceType = "document";
-    public const string AttachmentEntity = "document";
-    public const long MaxAttachmentBytes = 10 * 1024 * 1024;
-    public const int MaxAttachmentsPerEntry = 5;
-
-    private static readonly Dictionary<string, string> AllowedMimes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["image/jpeg"] = "JPEG", ["image/png"] = "PNG", ["image/webp"] = "WebP", ["image/heic"] = "HEIC", ["application/pdf"] = "PDF",
-    };
+    public const string AttachmentEntity = AttachmentStore.DocumentEntity;
 
     public static IEndpointRouteBuilder MapQuickEntryEndpoints(this IEndpointRouteBuilder app)
     {
@@ -231,8 +223,7 @@ public static class QuickEntryEndpoints
             var entry = await ctx.Book.JournalEntries.Include(e => e.Lines).FirstAsync(e => e.Id == d.EntryId, ct);
             await EnsurePeriodOpenAsync(ctx, d.DocDate, ct);
             var before = await DtoAsync(ctx.Book, d, ct);
-            var attachments = await ctx.Book.Attachments.Where(a => a.Entity == AttachmentEntity && a.EntityId == id).ToListAsync(ct);
-            ctx.Book.Attachments.RemoveRange(attachments);
+            await AttachmentStore.RemoveAllAsync(ctx.Book, AttachmentEntity, id, ct);
             ctx.Book.Documents.Remove(d);
             ctx.Book.JournalEntries.Remove(entry);
             await ctx.Book.SaveChangesAsync(ct);
@@ -287,58 +278,24 @@ public static class QuickEntryEndpoints
         Guid cid, Guid id, HttpRequest request, ClaimsPrincipal principal, SystemDbContext db, CompanyBooks books, AuditWriter audit,
         TimeProvider clock, CancellationToken ct)
     {
-        // Read the form here, after the permission filter, rather than binding IFormFile.
-        var file = request.HasFormContentType ? (await request.ReadFormAsync(ct)).Files["file"] : null;
-        if (file is null || file.Length == 0)
-            throw new ApiException(StatusCodes.Status400BadRequest, "FILE_REQUIRED", "沒有收到檔案", "請選擇收據照片或 PDF 檔後再上傳。");
-        if (file.Length > MaxAttachmentBytes)
-            throw new ApiException(StatusCodes.Status413PayloadTooLarge, "FILE_TOO_LARGE", "檔案太大",
-                $"每個附件最大 10 MB，這個檔案有 {file.Length / 1024 / 1024.0:0.#} MB。請縮小照片後再上傳。");
-        if (!AllowedMimes.ContainsKey(file.ContentType))
-            throw new ApiException(StatusCodes.Status415UnsupportedMediaType, "FILE_TYPE_NOT_ALLOWED", "不支援的檔案格式",
-                "收據附件只接受 JPEG、PNG、WebP、HEIC 圖片或 PDF 檔。");
-        var name = Path.GetFileName(file.FileName);
-        if (string.IsNullOrWhiteSpace(name)) name = "receipt";
-        if (name.Length > 200) name = name[^200..];
-        byte[] content;
-        using (var ms = new MemoryStream())
-        {
-            await file.CopyToAsync(ms, ct);
-            content = ms.ToArray();
-        }
-
+        var upload = await AttachmentStore.ReadAsync(request, ct);
         await using var ctx = await OpenAsync(cid, principal, db, books, forWrite: true, ct);
-        var attachment = await BookTransactions.RunAsync(db, ctx.Book, async () =>
+        var (dto, created) = await BookTransactions.RunAsync(db, ctx.Book, async () =>
         {
             var d = await LoadAsync(ctx.Book, id, ct);
             if (d.Status == EntryStatus.Void)
                 throw new ApiException(StatusCodes.Status409Conflict, "DOCUMENT_VOID", "這筆記錄已作廢", "已作廢的記錄不能再加附件。");
             await EnsurePeriodOpenAsync(ctx, d.DocDate, ct);
-            if (await ctx.Book.Attachments.CountAsync(a => a.Entity == AttachmentEntity && a.EntityId == id, ct) >= MaxAttachmentsPerEntry)
-                throw new ApiException(StatusCodes.Status409Conflict, "TOO_MANY_ATTACHMENTS", "附件數量已達上限",
-                    $"每筆記錄最多 {MaxAttachmentsPerEntry} 個附件。");
-            var a = new Attachment
-            {
-                Id = Guid.CreateVersion7(), Entity = AttachmentEntity, EntityId = id, FileName = name, Mime = file.ContentType.ToLowerInvariant(),
-                Size = content.LongLength, Sha256 = Convert.ToHexStringLower(SHA256.HashData(content)), Content = content,
-                UploadedBy = ctx.UserId, UploadedAt = clock.GetUtcNow(),
-            };
-            ctx.Book.Attachments.Add(a);
-            await ctx.Book.SaveChangesAsync(ct);
-            await audit.AppendAsync("create", "attachment", a.Id.ToString(), null, new { a.Entity, a.EntityId, a.FileName, a.Mime, a.Size, a.Sha256 },
-                companyId: cid, userId: ctx.UserId, ct: ct);
-            return a;
+            return await AttachmentStore.AddAsync(ctx.Book, AttachmentEntity, id, upload, ctx.UserId, clock.GetUtcNow(), audit, cid, ct);
         }, ct);
-        return Results.Created($"/api/v1/companies/{cid}/quick-entries/{id}/attachments/{attachment.Id}",
-            new AttachmentDto(attachment.Id, attachment.FileName, attachment.Mime, attachment.Size, attachment.UploadedAt));
+        return created ? Results.Created($"/api/v1/companies/{cid}/quick-entries/{id}/attachments/{dto.Id}", dto) : Results.Ok(dto);
     }
 
-    private static async Task<IResult> DownloadAsync(Guid cid, Guid id, Guid aid, ClaimsPrincipal principal, SystemDbContext db, CompanyBooks books, CancellationToken ct)
+    private static async Task<IResult> DownloadAsync(
+        Guid cid, Guid id, Guid aid, bool? inline, ClaimsPrincipal principal, SystemDbContext db, CompanyBooks books, CancellationToken ct)
     {
         await using var ctx = await OpenAsync(cid, principal, db, books, forWrite: false, ct);
-        var a = await ctx.Book.Attachments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == aid && x.Entity == AttachmentEntity && x.EntityId == id, ct)
-            ?? throw ApiErrors.NotFound("附件");
-        return Results.File(a.Content, a.Mime, a.FileName);
+        return await AttachmentStore.DownloadAsync(ctx.Book, AttachmentEntity, id, aid, inline ?? false, ct);
     }
 
     // ---------- helpers ----------
@@ -370,8 +327,7 @@ public static class QuickEntryEndpoints
             var a = accounts.GetValueOrDefault(l.AccountId);
             return new QuickEntryLineDto(l.Debit != 0 ? Side.Debit : Side.Credit, l.AccountId, a?.Code ?? "", a?.Name ?? "", WithCents(l.Debit != 0 ? l.Debit : l.Credit));
         }).ToList();
-        var attachments = await book.Attachments.AsNoTracking().Where(a => a.Entity == AttachmentEntity && a.EntityId == d.Id)
-            .OrderBy(a => a.UploadedAt).Select(a => new AttachmentDto(a.Id, a.FileName, a.Mime, a.Size, a.UploadedAt)).ToListAsync(ct);
+        var attachments = await AttachmentStore.ListAsync(book, AttachmentEntity, d.Id, ct);
         return new QuickEntryDto(d.Id, d.DocNo, d.DocDate, d.QuickKind ?? QuickEntryKind.Expense, d.CategoryCode,
             QuickEntryRules.FindCategory(d.CategoryCode)?.Label, d.PaymentMethod ?? PaymentMethod.Cash, d.ToPaymentMethod, WithCents(d.Total),
             d.CounterpartyName, d.Note, d.InvoiceNo, d.Status, d.EntryId, entry?.EntryNo, d.BankAccountId, d.Version, lines, attachments);

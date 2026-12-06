@@ -1,3 +1,4 @@
+import { AttachmentPanel } from "../attachments/AttachmentPanel";
 import {
   useCallback,
   useEffect,
@@ -808,6 +809,7 @@ export function JournalEditor({ companyId, entryId, onClose, closeLabel = "å›žå‚
             </>
           ))}
       </div>
+      {entry && <AttachmentPanel baseUrl={`${base}/${entry.id}/attachments`} canUpload={entry.status !== "void"} />}
     </div>
   );
 }

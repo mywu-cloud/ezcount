@@ -267,6 +267,7 @@ public static class ReceiptEndpoints
             var before = await DtoAsync(ctx, db, d, clock, ct);
             ctx.Book.Documents.Remove(d);
             await ctx.Book.SaveChangesAsync(ct);
+            await Attachments.AttachmentStore.RemoveAllAsync(ctx.Book, Attachments.AttachmentStore.DocumentEntity, d.Id, ct);
             await audit.AppendAsync("delete", "document", id.ToString(), before, null, companyId: cid, userId: ctx.UserId, ct: ct);
             return true;
         }, ct);
@@ -564,7 +565,7 @@ public static class ReceiptEndpoints
         return rows.Where(r => r.Credit > 0).Select(r => (r.PartnerId!.Value, r.EntryDate, r.Credit)).ToList();
     }
 
-    private static async Task<Document> LoadAsync(CompanyDbContext book, Guid id, CancellationToken ct, bool tracking = true)
+    internal static async Task<Document> LoadAsync(CompanyDbContext book, Guid id, CancellationToken ct, bool tracking = true)
     {
         var q = book.Documents.Include(d => d.Allocations).Where(d => d.Id == id && d.DocType == DocumentType.Receipt);
         if (!tracking) q = q.AsNoTracking();

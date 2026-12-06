@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AttachmentPanel } from "../attachments/AttachmentPanel";
 import Decimal from "decimal.js";
 import { ApiError } from "../../api/http";
 import type { BankAccount, DocumentLock, FromStatement, OpenItem, Partner, PaymentMethod, Receipt } from "../../api/types";
@@ -438,6 +439,7 @@ export function ReceiptEditor({
                 <button type="button" className="btn btn-link" onClick={() => setVoidReason(null)}>取消</button>
               </>
             ))}
+          {receipt && <AttachmentPanel baseUrl={`${base}/${receipt.id}/attachments`} canUpload={receipt.status !== "void"} />}
         </aside>
       </div>
     </div>

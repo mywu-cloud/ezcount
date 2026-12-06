@@ -13,6 +13,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
     public DbSet<JournalTemplate> JournalTemplates => Set<JournalTemplate>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
+    public DbSet<AttachmentBlob> AttachmentBlobs => Set<AttachmentBlob>();
     public DbSet<DocumentAllocation> DocumentAllocations => Set<DocumentAllocation>();
     public DbSet<Partner> Partners => Set<Partner>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
@@ -187,6 +188,15 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             e.Property(x => x.Mime).HasMaxLength(100).IsRequired();
             e.Property(x => x.Sha256).HasMaxLength(64).IsRequired();
             e.HasIndex(x => new { x.Entity, x.EntityId });
+            e.HasIndex(x => x.Sha256);
+            e.HasOne<AttachmentBlob>().WithMany().HasForeignKey(x => x.Sha256).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<AttachmentBlob>(e =>
+        {
+            e.ToTable("attachment_blobs");
+            e.HasKey(x => x.Sha256);
+            e.Property(x => x.Sha256).HasMaxLength(64);
         });
 
         ModelConventions.ApplySnakeCaseNames(b);

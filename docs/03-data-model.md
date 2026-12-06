@@ -175,7 +175,7 @@ bank_statement_lines：`id`、`bank_account_id`、`txn_date`、`description`、`
 
 ### attachments 附件
 
-`id`、`entity`、`entity_id`、`file_path`、`sha256`、`mime`、`size`、`uploaded_by`、`uploaded_at`。
+`id`、`entity`（`document`／`journal_entry`）、`entity_id`、`file_name`、`sha256`、`mime`、`size`、`uploaded_by`、`uploaded_at`。檔案內容存在帳套庫的 `attachment_blobs`（`sha256` 主鍵、`content`、`size`、`created_at`），同一內容只存一份（B10）。
 
 ### 後續階段才實作
 

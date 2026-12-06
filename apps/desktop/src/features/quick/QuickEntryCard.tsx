@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { saveBlob } from "../../lib/download";
+import { ACCEPT, MAX_FILE_BYTES } from "../attachments/model";
+import { AttachmentPreview } from "../attachments/AttachmentPanel";
 import { ApiError } from "../../api/http";
 import Decimal from "decimal.js";
-import type { BankAccount, FromStatement, PaymentMethod, QuickEntry, QuickEntryKind, QuickEntrySetup } from "../../api/types";
+import type { Attachment, BankAccount, FromStatement, PaymentMethod, QuickEntry, QuickEntryKind, QuickEntrySetup } from "../../api/types";
 import { formatNtd } from "../../lib/money";
 import { formatRoc, parseDateInput } from "../../lib/rocDate";
 import { useSession } from "../../session/session";
@@ -18,8 +19,6 @@ const KINDS: { value: QuickEntryKind; label: string }[] = [
 ];
 
 const KEYS = ["7", "8", "9", "4", "5", "6", "1", "2", "3", "0", "00", "⌫"];
-const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,application/pdf";
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 const todayRoc = () => {
   const d = new Date();
@@ -365,6 +364,7 @@ function RecentList({ entries, base, onChanged, onMessage }: { entries: QuickEnt
   const { call } = useSession();
   const [voiding, setVoiding] = useState<{ id: string; reason: string } | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ q: QuickEntry; a: Attachment } | null>(null);
 
   const remove = async (q: QuickEntry) => {
     try {
@@ -388,14 +388,6 @@ function RecentList({ entries, base, onChanged, onMessage }: { entries: QuickEnt
     }
   };
 
-  const open = async (q: QuickEntry, attachmentId: string, fileName: string) => {
-    try {
-      const { data } = await call<Blob>(`${base}/${q.id}/attachments/${attachmentId}`, { asBlob: true });
-      saveBlob(data, fileName);
-    } catch (err) {
-      onMessage({ tone: "danger", text: describe(err) });
-    }
-  };
 
   if (entries.length === 0) return <p className="shell-empty">還沒有收支記錄，輸入金額並選擇類別就能記下第一筆。</p>;
   return (
@@ -421,7 +413,7 @@ function RecentList({ entries, base, onChanged, onMessage }: { entries: QuickEnt
                 {q.kind === "transfer" ? "轉帳" : `${q.kind === "income" ? "收入" : "支出"}・${q.categoryLabel}`}
                 {q.counterpartyName && `（${q.counterpartyName}）`}
                 {q.attachments.map((a) => (
-                  <button key={a.id} type="button" className="btn btn-link" onClick={() => void open(q, a.id, a.fileName)}>附件：{a.fileName}</button>
+                  <button key={a.id} type="button" className="btn btn-link" aria-pressed={preview?.a.id === a.id} onClick={() => setPreview(preview?.a.id === a.id ? null : { q, a })}>附件：{a.fileName}</button>
                 ))}
               </td>
               <td className="amount">{formatNtd(q.amount)}</td>
@@ -451,6 +443,9 @@ function RecentList({ entries, base, onChanged, onMessage }: { entries: QuickEnt
           ))}
         </tbody>
       </table>
+      {preview && (
+        <AttachmentPreview url={`${base}/${preview.q.id}/attachments/${preview.a.id}`} attachment={preview.a} onClose={() => setPreview(null)} />
+      )}
     </section>
   );
 }

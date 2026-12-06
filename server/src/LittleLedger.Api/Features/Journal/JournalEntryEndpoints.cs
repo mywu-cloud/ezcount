@@ -66,7 +66,7 @@ public static class JournalEntryEndpoints
         return new Ctx(company, book, role, userId);
     }
 
-    private static async Task<JournalEntry> LoadAsync(Ctx ctx, Guid id, CancellationToken ct)
+    internal static async Task<JournalEntry> LoadAsync(Ctx ctx, Guid id, CancellationToken ct)
     {
         var entry = await ctx.Book.JournalEntries.Include(e => e.Lines).FirstOrDefaultAsync(e => e.Id == id, ct)
                     ?? throw ApiErrors.NotFound("傳票");
@@ -283,6 +283,7 @@ public static class JournalEntryEndpoints
             var before = await DtoAsync(ctx, e, ct);
             ctx.Book.JournalEntries.Remove(e);
             await ctx.Book.SaveChangesAsync(ct);
+            await Attachments.AttachmentStore.RemoveAllAsync(ctx.Book, Attachments.AttachmentStore.JournalEntryEntity, e.Id, ct);
             await audit.AppendAsync("delete", "journal_entry", id.ToString(), before, null, companyId: cid, userId: ctx.UserId, ct: ct);
             return e.CountsTowardTrial;
         }, ct);

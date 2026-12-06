@@ -144,7 +144,7 @@ docs/                             規格文件
 - 類別、付款方式與分錄規則在 `Core.Accounting.QuickEntryRules`（06-taiwan-compliance 對照表），依「啟用中明細科目的名稱」找科目；找不到回 422 `QUICK_ENTRY_ACCOUNT_MISSING`。
 - 一張卡片＝一筆 `documents`（`doc_type = quick_entry`，單號 `Q`＋年月＋4 碼，計試用版 1 筆）＋一張傳票（`source_type = document`，不計筆數）。建立者可自行審核（有 gl.approve、gl.post，未開職能分離且在審核上限內）就直接過帳，否則送審等待審核。
 - 單據狀態跟著傳票：在「傳票」審核、過帳、作廢時同步更新單據（`JournalEntryEndpoints.ActAsync`）；單據產生的傳票不能退回草稿（409 `ENTRY_FROM_DOCUMENT`）。新增其他會計入帳的單據時沿用 `source_type`／`source_id` 與這個同步。
-- 附件存在帳套庫 `attachments.content`（加密、跟著備份），每檔 10 MB、每筆 5 個，只收 JPEG／PNG／WebP／HEIC／PDF。上傳端點自行讀取表單，不綁 `IFormFile`，讓權限檢查先於表單解析。
+- 附件存在帳套庫（加密、跟著備份），規則與做法見下方「附件（B10）」。
 - 前端 `features/quick/`：`QuickEntryCard`（卡片、數字鍵盤、分錄預覽、最近記錄）與 `model.ts`（預覽與鍵盤的純函式）。`request` 支援 `form`（multipart）與 `asBlob`（下載）。
 
 ## 應收與收款（B4）
@@ -194,6 +194,13 @@ docs/                             規格文件
 - 端點 `GET /companies/{cid}/dashboard?month=YYYY-MM`（report.view）：本月收入／支出／淨利、應收未收（含逾期）、本期營業稅預估（401／403 才有）、近 6 個月趨勢、待辦（`TodoKind`）。數字的計算在 `Core.Reports.DashboardBuilder`，口徑與綜合損益表、帳齡表相同，測試會比對兩者。
 - 前端 `features/dashboard/`：`Dashboard`（試用版時第 4 張卡改為筆數）、`model.ts`（待辦文字與去處、趨勢長條比例、簡易／專業模式存 localStorage）。簡易模式只隱藏 `MENU` 裡標 `pro` 的項目，不影響權限。
 - 只給螢幕閱讀器的文字用共用的 `.visually-hidden`（`ui/ui.css`）。
+
+## 附件（B10）
+
+- 共用邏輯在 `Features/Attachments/AttachmentStore`（讀表單、加連結、清單、下載／`?inline=true` 預覽、刪草稿時清除），規則在 `Core.Attachments.AttachmentRules`（10 MB、每筆 5 個、以檔頭判斷 JPEG／PNG／WebP／HEIC／PDF、SHA-256、檔名清理）。上傳端點自行讀取表單，不綁 `IFormFile`，讓權限檢查先於表單解析。
+- 端點掛在各單據底下（權限依所屬單據）：簡易記帳在 `QuickEntryEndpoints`，收款單與傳票在 `AttachmentEndpoints`。新增可附檔的單據時，在交易內先檢查不是作廢、期間未關帳，再呼叫 `AttachmentStore.AddAsync`；刪除草稿時呼叫 `RemoveAllAsync`。
+- 內容存在 `attachment_blobs`（每本帳套同一內容一份），`attachments` 只存連結；同一檔案再傳到同一筆單據回 200 與原附件。
+- 前端 `features/attachments/`：`AttachmentPanel`（清單、拖放上傳、預覽）、`AttachmentPreview`、`model.ts`。型別檢查用 `pnpm --dir apps/desktop typecheck`（`tsc -p .` 不會檢查任何檔案）。
 
 ## 測試要求
 

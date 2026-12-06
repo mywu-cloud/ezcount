@@ -6,6 +6,7 @@ using LittleLedger.Api.Features.Banking;
 using LittleLedger.Api.Features.Withholdings;
 using LittleLedger.Api.Features.Periods;
 using LittleLedger.Api.Features.Reports;
+using LittleLedger.Api.Features.Attachments;
 using LittleLedger.Api.Features.Journal;
 using LittleLedger.Api.Features.QuickEntries;
 using LittleLedger.Api.Features.Partners;
@@ -90,6 +91,7 @@ app.MapWithholdingEndpoints();
 app.MapPeriodEndpoints();
 app.MapReportEndpoints();
 app.MapDashboardEndpoints();
+app.MapAttachmentEndpoints();
 app.MapTrialEndpoints();
 app.MapHub<NotifyHub>(NotifyHub.Path);
 

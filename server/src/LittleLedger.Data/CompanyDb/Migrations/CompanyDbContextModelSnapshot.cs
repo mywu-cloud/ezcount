@@ -103,11 +103,6 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
-                    b.Property<byte[]>("Content")
-                        .IsRequired()
-                        .HasColumnType("BLOB")
-                        .HasColumnName("content");
-
                     b.Property<string>("Entity")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -152,10 +147,40 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                     b.HasKey("Id")
                         .HasName("pk_attachments");
 
+                    b.HasIndex("Sha256")
+                        .HasDatabaseName("ix_attachments_sha_256");
+
                     b.HasIndex("Entity", "EntityId")
                         .HasDatabaseName("ix_attachments_entity_entity_id");
 
                     b.ToTable("attachments", (string)null);
+                });
+
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.AttachmentBlob", b =>
+                {
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sha_256");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("BLOB")
+                        .HasColumnName("content");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("size");
+
+                    b.HasKey("Sha256")
+                        .HasName("pk_attachment_blobs");
+
+                    b.ToTable("attachment_blobs", (string)null);
                 });
 
             modelBuilder.Entity("LittleLedger.Data.CompanyDb.BankAccount", b =>
@@ -1027,6 +1052,16 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_accounts_accounts_parent_id");
+                });
+
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.Attachment", b =>
+                {
+                    b.HasOne("LittleLedger.Data.CompanyDb.AttachmentBlob", null)
+                        .WithMany()
+                        .HasForeignKey("Sha256")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attachments_attachment_blobs_sha_256");
                 });
 
             modelBuilder.Entity("LittleLedger.Data.CompanyDb.BankAccount", b =>

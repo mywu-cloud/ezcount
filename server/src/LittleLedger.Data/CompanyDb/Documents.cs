@@ -84,6 +84,7 @@ public sealed class Partner : Tracked
 /// attachments (03-data-model.md). Kept inside the encrypted book instead of a loose file, so
 /// receipts are encrypted and included in backups like the rest of the books.
 /// </summary>
+/// <summary>An attachment link: which record uses which stored file (B10: the bytes live once in <see cref="AttachmentBlob"/>).</summary>
 public sealed class Attachment
 {
     public Guid Id { get; set; }
@@ -93,9 +94,17 @@ public sealed class Attachment
     public string Mime { get; set; } = "";
     public long Size { get; set; }
     public string Sha256 { get; set; } = "";
-    public byte[] Content { get; set; } = [];
     public Guid UploadedBy { get; set; }
     public DateTimeOffset UploadedAt { get; set; }
+}
+
+/// <summary>A stored file, one per distinct content (SHA-256) in the company book (B10 去重).</summary>
+public sealed class AttachmentBlob
+{
+    public string Sha256 { get; set; } = "";
+    public byte[] Content { get; set; } = [];
+    public long Size { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 /// <summary>

@@ -192,7 +192,7 @@ public class PeriodTests : IAsyncLifetime
             "void a quick entry");
         using (var form = new MultipartFormDataContent())
         {
-            var file = new ByteArrayContent([0x25, 0x50, 0x44, 0x46]);
+            var file = new ByteArrayContent("%PDF-1.4\n"u8.ToArray());
             file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
             form.Add(file, "file", "receipt.pdf");
             await Refused(await _admin.PostAsync(C($"/quick-entries/{card.GetProperty("id").GetGuid()}/attachments"), form), "attachment");
