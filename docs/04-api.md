@@ -28,7 +28,7 @@
 | 系統 | `GET` `POST /companies`、`GET` `PUT /companies/{cid}` | 公司清單、建立、修改 | system.update | ✓（限 1 家） |
 | 系統 | `GET` `POST /users`、`PUT /users/{id}`、`PUT /users/{id}/companies/{cid}` | 使用者、公司授權、資料範圍 | system.update | ✓（限 3 人） |
 | 系統 | `GET` `POST /roles`、`PUT /roles/{id}/permissions` | 角色與權限矩陣 | system.update | ✓ |
-| 系統 | `GET /license`、`POST /license/activate` | 授權狀態、啟用序號 | system.update | ✓ |
+| 系統 | `GET /license`、`POST /license/activate`（multipart `file`，匯入授權檔） | 授權狀態、匯入授權檔（序號線上換發另案） | GET system.view；activate system.update | ✓ |
 | 試用版 | `GET /companies/{cid}/trial-status` | `{edition, used, limit, remaining}` | 登入即可 | ✓ |
 | 科目與期間 | `GET` `POST /accounts`、`PUT /accounts/{id}`、`POST /accounts/import-template` | 科目維護、套用台灣科目範本 | gl.update | ✓ |
 | 科目與期間 | `GET /periods`、`POST /periods/{ym}/close`、`/reopen` | 月結關帳、反關帳 | gl.post（反關帳限系統管理員） | ✓ |

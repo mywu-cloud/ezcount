@@ -1,3 +1,4 @@
+using LittleLedger.Core.Licensing;
 using LittleLedger.Core.Trial;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
@@ -86,6 +87,15 @@ public static class ApiErrors
             Core.Accounting.AccountingRuleException r => (
                 r.Kind == Core.Accounting.RuleViolationKind.Conflict ? StatusCodes.Status409Conflict : StatusCodes.Status422UnprocessableEntity,
                 r.Code, r.Title, r.Message, null),
+            LicenseException l => (StatusCodes.Status422UnprocessableEntity, l.Code, l.Code switch
+            {
+                "LICENSE_EXPIRED" => "授權已到期",
+                "LICENSE_TOO_SMALL" => "授權的人數或帳套數不足",
+                "LICENSE_UNTRUSTED" => "授權檔不受信任",
+                "LICENSE_SIGNATURE_INVALID" => "授權檔簽章不符",
+                _ => "授權檔無法使用",
+            }, l.Message, null),
+            LicenseLimitException l => (StatusCodes.Status402PaymentRequired, l.Code, l.Title, l.Message, null),
             TrialLimitExceededException t => (StatusCodes.Status402PaymentRequired, t.Code, t.Title, t.Message,
                 new Dictionary<string, object?> { ["used"] = t.Used, ["limit"] = t.Limit }),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "VERSION_CONFLICT", "資料已被其他人修改",

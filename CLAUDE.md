@@ -202,6 +202,14 @@ docs/                             規格文件
 - 內容存在 `attachment_blobs`（每本帳套同一內容一份），`attachments` 只存連結；同一檔案再傳到同一筆單據回 200 與原附件。
 - 前端 `features/attachments/`：`AttachmentPanel`（清單、拖放上傳、預覽）、`AttachmentPreview`、`model.ts`。型別檢查用 `pnpm --dir apps/desktop typecheck`（`tsc -p .` 不會檢查任何檔案）。
 
+## 授權與升級（T2）
+
+- 版本來自 `Features/Licensing/LicenseService`（實作 `IEditionProvider`）：讀資料夾的 `license.lllic`，以 `Core.Licensing.LicenseFile.Open` 驗 Ed25519 簽章（封套格式同法規參數更新包），無檔、驗章失敗或訂閱到期都是試用版；壞檔經 `LicenseAuditQueue` 由背景寫入稽核 `license_invalid`。
+- 端點 `GET /api/v1/license`（system.view，AnyCompany）、`POST /api/v1/license/activate`（system.update，multipart `file`）：驗章、拒絕過期或人數／帳套不足的授權，寫稽核 `license_activated`，替每家公司廣播 `trial.updated`。
+- 正式版的席次與帳套數用 `LicenseGuard`（與 `TrialGuard` 一起在建立使用者、公司的交易內呼叫）；`IEditionProvider.GetLimitsAsync` 提供上限。
+- 公鑰：`LicenseSigningKeys.Production`（待發行者提供）；Debug 建置另信任設定 `Licensing:DevelopmentPublicKey`。開發用授權檔：`node tools/license/license.mjs keygen <repo 外的資料夾>`，再 `issue <pem> <keyId> --licensee 名稱 --out <repo 外>/x.lllic`。`*.pem`、`*.lllic` 不進 repo。
+- 測試：`new ApiFactory { RealLicensing = true }` 改用真的授權檔，`ApiFactory.SignLicense(payload)` 以測試金鑰簽章。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

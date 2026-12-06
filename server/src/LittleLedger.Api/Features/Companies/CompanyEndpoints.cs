@@ -5,6 +5,7 @@ using LittleLedger.Core.Security;
 using LittleLedger.Api.Infrastructure;
 using LittleLedger.Core.Accounting;
 using LittleLedger.Core.Domain;
+using LittleLedger.Core.Licensing;
 using LittleLedger.Core.Trial;
 using LittleLedger.Core.Validation;
 using LittleLedger.Data;
@@ -66,11 +67,14 @@ public static class CompanyEndpoints
     {
         Validate(input);
         var edition = await editions.GetCurrentEditionAsync(ct);
+        var limits = await editions.GetLimitsAsync(ct);
 
         var company = await db.InWriteTransactionAsync(async () =>
         {
-            // Restore-drill sandboxes do not count toward the trial's single company.
-            TrialGuard.EnsureCanCreateCompany(edition, await db.Companies.CountAsync(c => c.SandboxOf == null, ct));
+            // Restore-drill sandboxes do not count toward the trial's single company or the licence's books.
+            var books = await db.Companies.CountAsync(c => c.SandboxOf == null, ct);
+            TrialGuard.EnsureCanCreateCompany(edition, books);
+            LicenseGuard.EnsureCanAddBook(limits, books);
 
             var now = clock.GetUtcNow();
             var id = Guid.CreateVersion7();

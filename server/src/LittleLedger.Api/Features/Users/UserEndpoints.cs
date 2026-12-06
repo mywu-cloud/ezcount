@@ -4,6 +4,7 @@ using System.Security.Claims;
 using LittleLedger.Api.Security;
 using LittleLedger.Core.Domain;
 using LittleLedger.Core.Security;
+using LittleLedger.Core.Licensing;
 using LittleLedger.Core.Trial;
 using LittleLedger.Data.SystemDb;
 using Microsoft.EntityFrameworkCore;
@@ -79,11 +80,14 @@ public static partial class UserEndpoints
         // Hash outside the write transaction: Argon2id is deliberately slow.
         var passwordHash = hasher.Hash(input.Password!);
         var edition = await editions.GetCurrentEditionAsync(ct);
+        var limits = await editions.GetLimitsAsync(ct);
 
         var user = await db.InWriteTransactionAsync(async () =>
         {
             // Disabled accounts still occupy a seat, so disabling cannot be used to exceed the limit.
-            TrialGuard.EnsureCanCreateUser(edition, await db.Users.CountAsync(ct));
+            var users = await db.Users.CountAsync(ct);
+            TrialGuard.EnsureCanCreateUser(edition, users);
+            LicenseGuard.EnsureCanAddUser(limits, users);
             if (await db.Users.AnyAsync(u => u.Username == username, ct))
                 throw new ValidationFailedException(new Dictionary<string, string[]>
                 {

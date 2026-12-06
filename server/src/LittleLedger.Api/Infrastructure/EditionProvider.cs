@@ -1,4 +1,5 @@
 using LittleLedger.Core.Domain;
+using LittleLedger.Core.Licensing;
 
 namespace LittleLedger.Api.Infrastructure;
 
@@ -6,13 +7,7 @@ namespace LittleLedger.Api.Infrastructure;
 public interface IEditionProvider
 {
     Task<Edition> GetCurrentEditionAsync(CancellationToken ct = default);
-}
 
-/// <summary>
-/// Licence verification (Ed25519) arrives in T2; until then every installation is the
-/// trial edition, which is the conservative default.
-/// </summary>
-public sealed class TrialEditionProvider : IEditionProvider
-{
-    public Task<Edition> GetCurrentEditionAsync(CancellationToken ct = default) => Task.FromResult(Edition.Trial);
+    /// <summary>Seats and books of the licence; not limited by default (the trial has its own limits).</summary>
+    Task<LicenseLimits> GetLimitsAsync(CancellationToken ct = default) => Task.FromResult(LicenseLimits.None);
 }

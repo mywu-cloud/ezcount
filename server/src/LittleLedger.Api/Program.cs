@@ -7,6 +7,7 @@ using LittleLedger.Api.Features.Withholdings;
 using LittleLedger.Api.Features.Periods;
 using LittleLedger.Api.Features.Reports;
 using LittleLedger.Api.Features.Attachments;
+using LittleLedger.Api.Features.Licensing;
 using LittleLedger.Api.Features.Journal;
 using LittleLedger.Api.Features.QuickEntries;
 using LittleLedger.Api.Features.Partners;
@@ -39,7 +40,11 @@ builder.AddSidecar(args);
 builder.Services.AddSingleton(sp =>
     sp.GetRequiredService<IConfiguration>().GetSection(StorageOptions.Section).Get<StorageOptions>() ?? new StorageOptions());
 builder.Services.AddSystemDb();
-builder.Services.AddSingleton<IEditionProvider, TrialEditionProvider>();
+builder.Services.AddSingleton<ILicenseTrust, ProductionLicenseTrust>();
+builder.Services.AddSingleton<LicenseAuditQueue>();
+builder.Services.AddSingleton<LicenseService>();
+builder.Services.AddSingleton<IEditionProvider>(sp => sp.GetRequiredService<LicenseService>());
+builder.Services.AddHostedService<LicenseAuditWriter>();
 builder.Services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
 builder.Services.ConfigureHttpJsonOptions(o => JsonSetup.Configure(o.SerializerOptions));
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
@@ -92,6 +97,7 @@ app.MapPeriodEndpoints();
 app.MapReportEndpoints();
 app.MapDashboardEndpoints();
 app.MapAttachmentEndpoints();
+app.MapLicenseEndpoints();
 app.MapTrialEndpoints();
 app.MapHub<NotifyHub>(NotifyHub.Path);
 

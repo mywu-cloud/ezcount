@@ -18,6 +18,9 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     public Edition Edition { get; set; } = Edition.Trial;
 
+    /// <summary>Use the real licence file instead of <see cref="Edition"/> (T2 tests).</summary>
+    public bool RealLicensing { get; init; }
+
     /// <summary>Controllable clock (lockout expiry, token lifetimes, TOTP steps).</summary>
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 5, 1, 0, 0, TimeSpan.Zero));
 
@@ -40,8 +43,13 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Backup:SchedulerEnabled", "false");
         builder.ConfigureServices(services =>
         {
-            services.RemoveAll<IEditionProvider>();
-            services.AddSingleton<IEditionProvider>(new FixedEditionProvider(() => Edition));
+            if (!RealLicensing)
+            {
+                services.RemoveAll<IEditionProvider>();
+                services.AddSingleton<IEditionProvider>(new FixedEditionProvider(() => Edition));
+            }
+            services.RemoveAll<LittleLedger.Api.Features.Licensing.ILicenseTrust>();
+            services.AddSingleton<LittleLedger.Api.Features.Licensing.ILicenseTrust>(new TestLicenseTrust());
             services.RemoveAll<LittleLedger.Api.Features.TaxParams.ITaxParamTrust>();
             services.AddSingleton<LittleLedger.Api.Features.TaxParams.ITaxParamTrust>(new TestTaxParamTrust());
             services.RemoveAll<TimeProvider>();
@@ -105,6 +113,29 @@ public class ApiFactory : WebApplicationFactory<Program>
             payload = Convert.ToBase64String(payload),
             signature = Convert.ToBase64String(signer.GenerateSignature()),
         });
+    }
+
+    public const string LicenseKeyId = "test-license";
+
+    /// <summary>Signs a licence payload the way tools/license/license.mjs does (same envelope as packages).</summary>
+    public static byte[] SignLicense(object payload, Org.BouncyCastle.Crypto.Parameters.Ed25519PrivateKeyParameters? key = null)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(payload);
+        var signer = new Org.BouncyCastle.Crypto.Signers.Ed25519Signer();
+        signer.Init(true, key ?? PackageKey);
+        signer.BlockUpdate(bytes, 0, bytes.Length);
+        return JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            keyId = LicenseKeyId,
+            payload = Convert.ToBase64String(bytes),
+            signature = Convert.ToBase64String(signer.GenerateSignature()),
+        });
+    }
+
+    private sealed class TestLicenseTrust : LittleLedger.Api.Features.Licensing.ILicenseTrust
+    {
+        public IReadOnlyDictionary<string, byte[]> Keys { get; } =
+            new Dictionary<string, byte[]> { [LicenseKeyId] = PackageKey.GeneratePublicKey().GetEncoded() };
     }
 
     private sealed class TestTaxParamTrust : LittleLedger.Api.Features.TaxParams.ITaxParamTrust

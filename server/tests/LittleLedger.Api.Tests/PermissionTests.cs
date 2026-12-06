@@ -108,6 +108,8 @@ public class PermissionTests : IAsyncLifetime
         { "GET", "/api/v1/companies/{cid:guid}/periods" },
         { "GET", "/api/v1/companies/{cid:guid}/reports/{name}" },
         { "GET", "/api/v1/companies/{cid:guid}/dashboard" },
+        { "GET", "/api/v1/license" },
+        { "POST", "/api/v1/license/activate" },
         { "GET", "/api/v1/companies/{cid:guid}/receipts/{id:guid}/attachments" },
         { "POST", "/api/v1/companies/{cid:guid}/receipts/{id:guid}/attachments" },
         { "GET", "/api/v1/companies/{cid:guid}/receipts/{id:guid}/attachments/{aid:guid}" },

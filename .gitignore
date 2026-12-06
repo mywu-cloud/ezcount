@@ -27,3 +27,4 @@ Thumbs.db
 
 # Signing keys (tax-parameter packages, licences): never commit
 *.pem
+*.lllic
