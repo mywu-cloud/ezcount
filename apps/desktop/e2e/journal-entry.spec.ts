@@ -33,7 +33,7 @@ test("只用鍵盤完成一張 3 列傳票並送出", async ({ page }) => {
   expect(await focused(page)).toBe("type");
   await page.keyboard.press("Enter");
   expect(await focused(page)).toBe("date");
-  await page.keyboard.press("Control+a");
+  await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("1151205");
   await page.keyboard.press("Enter");
   await page.keyboard.type("12 月房租與郵電");
@@ -59,10 +59,10 @@ test("只用鍵盤完成一張 3 列傳票並送出", async ({ page }) => {
   await page.keyboard.type("郵電");
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("第 2 列科目")).toHaveValue("6256 郵電費");
-  await page.keyboard.press("Control+a");
+  await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("電話費");
   await page.keyboard.press("Enter");
-  await page.keyboard.press("Control+a");
+  await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("1,234.5");
   await page.keyboard.press("Enter");
 

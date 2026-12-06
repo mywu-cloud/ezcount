@@ -135,7 +135,7 @@ export function AccountCombobox({
           className="combobox-list"
           id={listId}
           role="listbox"
-          aria-label={`${label}選項`}
+          aria-label="科目選項"
         >
           {options.length === 0 ? (
             <li className="combobox-empty">找不到符合的明細科目</li>

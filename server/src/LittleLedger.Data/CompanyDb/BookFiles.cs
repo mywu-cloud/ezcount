@@ -27,7 +27,8 @@ public static class BookFiles
     public static bool IsPlaintext(string path)
     {
         if (!File.Exists(path) || new FileInfo(path).Length < PlainHeader.Length) return false;
-        using var f = File.OpenRead(path);
+        // Share with SQLite's own handles: on Windows File.OpenRead fails while a connection is open.
+        using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         Span<byte> header = stackalloc byte[16];
         f.ReadExactly(header);
         return header.SequenceEqual(PlainHeader);
