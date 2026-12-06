@@ -90,7 +90,7 @@
   - `counts_toward_trial` 欄位、`TrialGuard.EnsureCanCreate`、`GET /trial-status`、`trial.updated` 事件、狀態列顯示。
   - 驗收：`01-product-and-trial.md` 驗收條件第 1–7 條全部有自動化測試並通過。
   - 待補：第 7 條的列印與匯出於 B8 完成時補測試（第 4 條已於 B3 補上，見 `QuickEntryTests`）。狀態列元件已於 A7 接上首頁。
-- [ ] **T2 授權檔與升級**（5 天，相依 A3）
+- [x] **T2 授權檔與升級**（5 天，相依 A3）
   - Ed25519 簽章授權檔驗證（公鑰內嵌）、`POST /license/activate`（先支援匯入授權檔；線上換發服務另案）、升級後解除限制。
   - 驗收：驗收條件第 8、9 條通過；提供開發用的授權檔產生工具（只在 Debug 建置，私鑰不進 repo）。
 - [ ] **T3 升級對話框與提示**（2 天，相依 T1、T2）
