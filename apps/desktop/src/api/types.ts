@@ -174,6 +174,7 @@ export interface QuickEntry {
   status: EntryStatus;
   entryId: string | null;
   entryNo: string | null;
+  bankAccountId: string | null;
   version: number;
   lines: { side: "debit" | "credit"; accountId: string; accountCode: string; accountName: string; amount: string }[];
   attachments: Attachment[];
@@ -242,6 +243,7 @@ export interface Receipt {
   total: string;
   entryId: string | null;
   entryNo: string | null;
+  bankAccountId: string | null;
   createdBy: string | null;
   approvedBy: string | null;
   voidReason: string | null;
@@ -266,4 +268,47 @@ export interface Aging {
   asOf: string;
   rows: AgingRow[];
   totals: AgingRow;
+}
+
+export interface BankAccount {
+  id: string;
+  name: string;
+  bankCode: string;
+  accountNoMasked: string;
+  accountNo: string | null;
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  isActive: boolean;
+  unmatchedLines: number;
+  version: number;
+}
+
+export interface StatementLine {
+  id: string;
+  date: string;
+  description: string;
+  amount: string;
+  balance: string | null;
+  matchedDocumentId: string | null;
+  matchedDocNo: string | null;
+  matchedDocType: "quick_entry" | "receipt" | null;
+  importBatchId: string;
+}
+
+export interface ImportResult {
+  batchId: string;
+  imported: number;
+  duplicates: number;
+  matched: number;
+  problems: string[];
+}
+
+/** 由對帳單建立: what the statement line fills in on the card or receipt. */
+export interface FromStatement {
+  bankAccountId: string;
+  statementLineId: string;
+  date: string;
+  amount: string;
+  description: string;
 }

@@ -90,6 +90,15 @@ public class PermissionTests : IAsyncLifetime
         { "POST", "/api/v1/companies/{cid:guid}/journal-templates" },
         { "DELETE", "/api/v1/companies/{cid:guid}/journal-templates/{id:guid}" },
         { "GET", "/api/v1/companies/{cid:guid}/quick-entries/setup" },
+        { "GET", "/api/v1/companies/{cid:guid}/bank-accounts" },
+        { "GET", "/api/v1/companies/{cid:guid}/bank-accounts/{id:guid}" },
+        { "POST", "/api/v1/companies/{cid:guid}/bank-accounts" },
+        { "PUT", "/api/v1/companies/{cid:guid}/bank-accounts/{id:guid}" },
+        { "POST", "/api/v1/companies/{cid:guid}/bank-accounts/{id:guid}/statements" },
+        { "GET", "/api/v1/companies/{cid:guid}/bank-accounts/{id:guid}/statement-lines" },
+        { "POST", "/api/v1/companies/{cid:guid}/bank-accounts/{id:guid}/match" },
+        { "POST", "/api/v1/companies/{cid:guid}/bank-accounts/{id:guid}/statement-lines/{lid:guid}/match" },
+        { "DELETE", "/api/v1/companies/{cid:guid}/bank-accounts/{id:guid}/statement-lines/{lid:guid}/match" },
         { "GET", "/api/v1/companies/{cid:guid}/partners" },
         { "POST", "/api/v1/companies/{cid:guid}/partners" },
         { "PUT", "/api/v1/companies/{cid:guid}/partners/{id:guid}" },
@@ -167,6 +176,7 @@ public class PermissionTests : IAsyncLifetime
         var url = template
             .Replace("{cid:guid}", _factory.CompanyId.ToString())
             .Replace("{aid:guid}", Guid.NewGuid().ToString())
+            .Replace("{lid:guid}", Guid.NewGuid().ToString())
             .Replace("{id:guid}", template.Contains("/roles/") || template.Contains("/backups/") || isLedger ? Guid.NewGuid().ToString() : clerkId.ToString());
         object body = template switch
         {

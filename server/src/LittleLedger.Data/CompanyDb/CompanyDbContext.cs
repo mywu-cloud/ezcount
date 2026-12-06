@@ -15,6 +15,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<DocumentAllocation> DocumentAllocations => Set<DocumentAllocation>();
     public DbSet<Partner> Partners => Set<Partner>();
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+    public DbSet<BankStatementLine> BankStatementLines => Set<BankStatementLine>();
     public DbSet<JournalTemplateLine> JournalTemplateLines => Set<JournalTemplateLine>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -112,6 +114,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             e.HasOne<JournalEntry>().WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.VoidReason).HasMaxLength(200);
             e.HasIndex(x => x.PartnerId);
+            e.HasOne<BankAccount>().WithMany().HasForeignKey(x => x.BankAccountId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Partner>().WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Allocations).WithOne().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -122,6 +125,27 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             e.HasIndex(x => new { x.DocumentId, x.LineNo }).IsUnique();
             e.HasIndex(x => x.JournalLineId);
             e.HasOne<JournalLine>().WithMany().HasForeignKey(x => x.JournalLineId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<BankAccount>(e =>
+        {
+            e.ToTable("bank_accounts");
+            e.Property(x => x.Name).HasMaxLength(60).IsRequired();
+            e.Property(x => x.BankCode).HasMaxLength(7).IsRequired();
+            e.Property(x => x.AccountNoEnc).IsRequired();
+            e.Property(x => x.AccountNoLast4).HasMaxLength(4).IsRequired();
+            e.Property(x => x.Version).IsConcurrencyToken();
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<BankStatementLine>(e =>
+        {
+            e.ToTable("bank_statement_lines");
+            e.Property(x => x.Description).HasMaxLength(200);
+            e.HasIndex(x => new { x.BankAccountId, x.TxnDate });
+            e.HasIndex(x => x.MatchedDocumentId);
+            e.HasOne<BankAccount>().WithMany().HasForeignKey(x => x.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Document>().WithMany().HasForeignKey(x => x.MatchedDocumentId).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<Partner>(e =>

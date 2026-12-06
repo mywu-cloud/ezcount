@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { ApiError } from "../../api/http";
-import type { PaymentMethod, QuickEntry, QuickEntryKind, QuickEntrySetup } from "../../api/types";
+import Decimal from "decimal.js";
+import type { BankAccount, FromStatement, PaymentMethod, QuickEntry, QuickEntryKind, QuickEntrySetup } from "../../api/types";
 import { formatNtd } from "../../lib/money";
 import { formatRoc, parseDateInput } from "../../lib/rocDate";
 import { useSession } from "../../session/session";
@@ -31,25 +32,32 @@ type Message = { tone: "info" | "success" | "warning" | "danger"; text: string }
 interface Props {
   companyId: string;
   initialKind?: QuickEntryKind;
+  /** 由對帳單建立 (B5): date, amount and direction come from the statement line. */
+  fromStatement?: FromStatement;
+  /** Called after a card made from a statement line is saved. */
+  onSaved?(): void;
 }
 
 /**
  * 簡易記帳卡片 (05-ui-spec.md): one amount, one category, one payment method; the entry it will
  * make is previewed as the choices change. Enter saves.
  */
-export function QuickEntryCard({ companyId, initialKind = "expense" }: Props) {
+export function QuickEntryCard({ companyId, initialKind = "expense", fromStatement, onSaved }: Props) {
   const { call } = useSession();
   const base = `/companies/${companyId}/quick-entries`;
   const [setup, setSetup] = useState<QuickEntrySetup | null>(null);
   const [recent, setRecent] = useState<QuickEntry[]>([]);
-  const [kind, setKind] = useState<QuickEntryKind>(initialKind);
-  const [amount, setAmount] = useState("");
+  const statementOut = fromStatement ? new Decimal(fromStatement.amount).isNegative() : false;
+  const [kind, setKind] = useState<QuickEntryKind>(fromStatement ? (statementOut ? "expense" : "income") : initialKind);
+  const [amount, setAmount] = useState(fromStatement ? new Decimal(fromStatement.amount).abs().toFixed(2) : "");
+  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+  const [bankAccountId, setBankAccountId] = useState(fromStatement?.bankAccountId ?? "");
   const [category, setCategory] = useState<string | null>(null);
-  const [method, setMethod] = useState<PaymentMethod | null>("cash");
+  const [method, setMethod] = useState<PaymentMethod | null>(fromStatement ? "bank" : "cash");
   const [toMethod, setToMethod] = useState<PaymentMethod | null>("bank");
-  const [date, setDate] = useState(todayRoc);
+  const [date, setDate] = useState(() => (fromStatement ? formatRoc(fromStatement.date) : todayRoc()));
   const [counterparty, setCounterparty] = useState("");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(fromStatement?.description ?? "");
   const [hasInvoice, setHasInvoice] = useState(false);
   const [invoiceNo, setInvoiceNo] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -72,6 +80,7 @@ export function QuickEntryCard({ companyId, initialKind = "expense" }: Props) {
       (err) => !cancelled && setMessage({ tone: "danger", text: describe(err) }),
     );
     void loadRecent();
+    call<BankAccount[]>(`/companies/${companyId}/bank-accounts`).then(({ data }) => !cancelled && setBankAccounts(data), () => undefined);
     return () => {
       cancelled = true;
     };
@@ -136,6 +145,8 @@ export function QuickEntryCard({ companyId, initialKind = "expense" }: Props) {
           note: note.trim() || null,
           hasInvoice,
           invoiceNo: hasInvoice ? invoiceNo.trim() : null,
+          bankAccountId: usesBank && bankAccountId ? bankAccountId : null,
+          statementLineId: fromStatement?.statementLineId ?? null,
         },
       });
       let uploadProblem = "";
@@ -162,7 +173,8 @@ export function QuickEntryCard({ companyId, initialKind = "expense" }: Props) {
       setHasInvoice(false);
       setInvoiceNo("");
       setFiles([]);
-      if (again) amountRef.current?.focus();
+      if (fromStatement) onSaved?.();
+      else if (again) amountRef.current?.focus();
     } catch (err) {
       setMessage({ tone: "danger", text: describe(err) });
     } finally {
@@ -178,6 +190,7 @@ export function QuickEntryCard({ companyId, initialKind = "expense" }: Props) {
     void save(e.ctrlKey || e.metaKey);
   };
 
+  const usesBank = method === "bank" || (kind === "transfer" && toMethod === "bank");
   const p = setup ? preview(setup, kind, category, method, kind === "transfer" ? toMethod : null) : null;
   const shown = toAmount(amount);
   const categories = setup?.categories.filter((c) => c.kind === kind) ?? [];
@@ -200,6 +213,9 @@ export function QuickEntryCard({ companyId, initialKind = "expense" }: Props) {
   return (
     <div className="quick" onKeyDown={onKeyDown}>
       <h1 className="shell-title">收支記帳</h1>
+      {fromStatement && (
+        <Notice>由對帳單建立：{formatRoc(fromStatement.date)}　{fromStatement.description}　{formatNtd(fromStatement.amount)}。儲存後會自動與這筆明細配對。</Notice>
+      )}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <div className="quick-card card">
         <div className="quick-form">
@@ -259,6 +275,18 @@ export function QuickEntryCard({ companyId, initialKind = "expense" }: Props) {
               }, "credit_card")}
               {methodGroup("轉入哪裡", toMethod, setToMethod, method ?? undefined)}
             </>
+          )}
+
+          {usesBank && bankAccounts.length > 0 && (
+            <div className="field">
+              <label className="field-label" htmlFor="quick-bank">銀行帳戶</label>
+              <select id="quick-bank" className="input" value={bankAccountId} disabled={!!fromStatement} onChange={(e) => setBankAccountId(e.target.value)}>
+                <option value="">不指定（記在銀行存款）</option>
+                {bankAccounts.filter((b) => b.isActive || b.id === bankAccountId).map((b) => (
+                  <option key={b.id} value={b.id}>{b.name} {b.accountNoMasked}</option>
+                ))}
+              </select>
+            </div>
           )}
 
           <div className="quick-fields">

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using LittleLedger.Api.Features.Banking;
 using LittleLedger.Api.Features.Journal;
 using LittleLedger.Api.Features.Trial;
 using LittleLedger.Api.Infrastructure;
@@ -17,7 +18,9 @@ namespace LittleLedger.Api.Features.Receivables;
 
 public sealed record AllocationInputDto(Guid? LineId, decimal? Amount);
 
-public sealed record ReceiptInput(Guid? PartnerId, DateOnly? Date, PaymentMethod? PaymentMethod, string? Note, IReadOnlyList<AllocationInputDto>? Allocations);
+public sealed record ReceiptInput(
+    Guid? PartnerId, DateOnly? Date, PaymentMethod? PaymentMethod, string? Note, IReadOnlyList<AllocationInputDto>? Allocations,
+    Guid? BankAccountId = null, Guid? StatementLineId = null);
 
 public sealed record OpenItemDto(
     Guid LineId, Guid EntryId, string? EntryNo, DateOnly EntryDate, DateOnly DueDate, string Memo, Guid PartnerId, string PartnerName,
@@ -30,7 +33,7 @@ public sealed record DocumentLockDto(Guid UserId, string DisplayName, DateTimeOf
 
 public sealed record ReceiptDto(
     Guid Id, string DocNo, DateOnly Date, Guid PartnerId, string PartnerName, PaymentMethod PaymentMethod, string? Note,
-    EntryStatus Status, decimal Total, Guid? EntryId, string? EntryNo, Guid? CreatedBy, Guid? ApprovedBy, string? VoidReason,
+    EntryStatus Status, decimal Total, Guid? EntryId, string? EntryNo, Guid? BankAccountId, Guid? CreatedBy, Guid? ApprovedBy, string? VoidReason,
     int Version, DocumentLockDto? Lock, IReadOnlyList<AllocationDto> Allocations);
 
 public sealed record AgingRowDto(
@@ -163,6 +166,7 @@ public static class ReceiptEndpoints
             await EnsurePeriodOpenAsync(ctx, values.Date, ct);
             await EnsureCustomerAsync(ctx.Book, values.PartnerId, ct);
             var total = await ValidateAllocationsAsync(ctx.Book, values, exceptDocument: null, ct);
+            var bank = await BankLinks.ResolveAsync(ctx.Book, values.BankAccountId, values.Method == PaymentMethod.Bank, ct);
             var now = clock.GetUtcNow();
             var id = Guid.CreateVersion7();
             var prefix = DocumentNumbers.Prefix('R', values.Date);
@@ -170,7 +174,7 @@ public static class ReceiptEndpoints
             var d = new Document
             {
                 Id = id, DocType = DocumentType.Receipt, DocNo = DocumentNumbers.Next('R', values.Date, last), DocDate = values.Date,
-                PartnerId = values.PartnerId, PaymentMethod = values.Method, Note = values.Note, Status = EntryStatus.Draft,
+                PartnerId = values.PartnerId, PaymentMethod = values.Method, Note = values.Note, Status = EntryStatus.Draft, BankAccountId = bank?.Id,
                 Subtotal = total, Tax = 0m, Total = total, CountsTowardTrial = true,
                 // The creator starts editing: they hold the lock.
                 LockUserId = ctx.UserId, LockExpiresAt = now + ReceivableRules.LockDuration,
@@ -180,6 +184,9 @@ public static class ReceiptEndpoints
             var allocations = ToAllocations(id, values.Allocations);
             ctx.Book.DocumentAllocations.AddRange(allocations);
             d.Allocations = allocations;
+            await ctx.Book.SaveChangesAsync(ct);
+            // 由對帳單建立 (B5): the receipt takes the statement line it came from.
+            await BankLinks.ClaimLineAsync(ctx.Book, values.StatementLineId, bank, total, id, ct);
             await ctx.Book.SaveChangesAsync(ct);
             await audit.AppendAsync("create", "document", id.ToString(), null, await DtoAsync(ctx, db, d, clock, ct), companyId: cid, userId: ctx.UserId, ct: ct);
             return d;
@@ -208,13 +215,18 @@ public static class ReceiptEndpoints
             await EnsurePeriodOpenAsync(ctx, values.Date, ct);
             await EnsureCustomerAsync(ctx.Book, values.PartnerId, ct);
             var total = await ValidateAllocationsAsync(ctx.Book, values, exceptDocument: id, ct);
+            var bank = await BankLinks.ResolveAsync(ctx.Book, values.BankAccountId, values.Method == PaymentMethod.Bank, ct);
             var before = await DtoAsync(ctx, db, d, clock, ct);
+            // A statement line matched to this receipt no longer fits once the amount or bank changes.
+            var matched = await ctx.Book.BankStatementLines.Where(l => l.MatchedDocumentId == id).ToListAsync(ct);
+            foreach (var l in matched.Where(l => l.Amount != total || l.BankAccountId != bank?.Id)) l.MatchedDocumentId = null;
 
             ctx.Book.DocumentAllocations.RemoveRange(d.Allocations);
             await ctx.Book.SaveChangesAsync(ct);
             d.DocDate = values.Date;
             d.PartnerId = values.PartnerId;
             d.PaymentMethod = values.Method;
+            d.BankAccountId = bank?.Id;
             d.Note = values.Note;
             d.Subtotal = d.Total = total;
             var allocations = ToAllocations(id, values.Allocations);
@@ -356,11 +368,13 @@ public static class ReceiptEndpoints
             var byName = (await ctx.Book.Accounts.AsNoTracking().Where(a => a.IsPostable && a.IsActive).ToListAsync(ct))
                 .GroupBy(a => a.Name).ToDictionary(g => g.Key, g => g.First());
             var moneyName = QuickEntryRules.PaymentAccountName(d.PaymentMethod ?? PaymentMethod.Bank, QuickEntryKind.Income);
-            if (!byName.TryGetValue(moneyName, out var money))
-                throw new ApiException(StatusCodes.Status422UnprocessableEntity, "RECEIPT_ACCOUNT_MISSING", "找不到收款科目",
-                    $"科目表裡沒有啟用中的明細科目「{moneyName}」。請到「會計科目」新增或啟用後再過帳。");
+            var bank = await BankLinks.ResolveAsync(ctx.Book, d.BankAccountId, d.PaymentMethod == PaymentMethod.Bank, ct);
+            var moneyId = BankLinks.Override(moneyName, bank)
+                ?? (byName.TryGetValue(moneyName, out var money) ? money.Id
+                    : throw new ApiException(StatusCodes.Status422UnprocessableEntity, "RECEIPT_ACCOUNT_MISSING", "找不到收款科目",
+                        $"科目表裡沒有啟用中的明細科目「{moneyName}」。請到「會計科目」新增或啟用後再過帳。"));
 
-            var lines = new List<JournalLineInput> { new(money.Id, total, 0m, null, null, null, d.PartnerId) };
+            var lines = new List<JournalLineInput> { new(moneyId, total, 0m, null, null, null, d.PartnerId) };
             foreach (var group in d.Allocations.GroupBy(a => items[a.JournalLineId].AccountId))
                 lines.Add(new JournalLineInput(group.Key, 0m, group.Sum(a => a.Amount), null, null, null, d.PartnerId));
             await ValidateLinesAsync(ctx, lines, ct);
@@ -440,11 +454,12 @@ public static class ReceiptEndpoints
 
     // ---------- helpers ----------
 
-    private sealed record Values(Guid PartnerId, DateOnly Date, PaymentMethod Method, string? Note, IReadOnlyList<AllocationInput> Allocations)
+    private sealed record Values(Guid PartnerId, DateOnly Date, PaymentMethod Method, string? Note, IReadOnlyList<AllocationInput> Allocations,
+        Guid? BankAccountId = null, Guid? StatementLineId = null)
     {
         public static Values Of(Document d) =>
             new(d.PartnerId!.Value, d.DocDate, d.PaymentMethod ?? PaymentMethod.Bank, d.Note,
-                d.Allocations.OrderBy(a => a.LineNo).Select(a => new AllocationInput(a.JournalLineId, a.Amount)).ToList());
+                d.Allocations.OrderBy(a => a.LineNo).Select(a => new AllocationInput(a.JournalLineId, a.Amount)).ToList(), d.BankAccountId);
     }
 
     private static Values Parse(ReceiptInput input)
@@ -465,7 +480,8 @@ public static class ReceiptEndpoints
             allocations.Add(new AllocationInput(a.LineId ?? Guid.Empty, a.Amount ?? 0m));
         }
         v.ThrowIfInvalid();
-        return new(input.PartnerId!.Value, input.Date!.Value, input.PaymentMethod!.Value, Validator.Clean(input.Note), allocations);
+        return new(input.PartnerId!.Value, input.Date!.Value, input.PaymentMethod!.Value, Validator.Clean(input.Note), allocations,
+            input.BankAccountId, input.StatementLineId);
     }
 
     private static List<DocumentAllocation> ToAllocations(Guid docId, IReadOnlyList<AllocationInput> allocations) =>
@@ -605,6 +621,6 @@ public static class ReceiptEndpoints
         if (d.LockUserId is { } holder && d.LockExpiresAt > clock.GetUtcNow())
             lockDto = new DocumentLockDto(holder, await DisplayNameAsync(db, holder, ct), d.LockExpiresAt.Value);
         return new ReceiptDto(d.Id, d.DocNo, d.DocDate, d.PartnerId ?? Guid.Empty, partner?.Name ?? "", d.PaymentMethod ?? PaymentMethod.Bank,
-            d.Note, d.Status, Money(d.Total), d.EntryId, entryNo, d.CreatedBy, d.ApprovedBy, d.VoidReason, d.Version, lockDto, allocations);
+            d.Note, d.Status, Money(d.Total), d.EntryId, entryNo, d.BankAccountId, d.CreatedBy, d.ApprovedBy, d.VoidReason, d.Version, lockDto, allocations);
     }
 }

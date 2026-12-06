@@ -64,3 +64,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.ar-problems {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--color-ink-secondary);
+}

@@ -156,6 +156,14 @@ docs/                             規格文件
 - 單據編輯鎖：`POST /receipts/{id}/lock` 取得或續約（15 分鐘），`DELETE` 釋放；建立收款單的人自動持有。修改草稿必須持有鎖（409 `LOCK_REQUIRED`），他人持有時回 409 `DOCUMENT_LOCKED` 並寫出姓名。事件 `document.locked／unlocked／changed` 經 `Notifier.DocumentAsync` 廣播。前端 `ReceiptEditor` 開啟時取鎖、使用者有操作時每 4 分鐘續約、關閉時釋放。
 - 前端 `features/receivables/`：`CustomerList`、`ReceiptList`、`ReceiptEditor`、`AgingReport`；傳票輸入在應收帳款列多一個客戶欄（`data-nav="partner-N"`）。
 
+## 銀行帳戶與對帳單（B5）
+
+- 端點 `/companies/{cid}/bank-accounts`（cashbook 模組；讀取 view，其餘 update）：帳戶 CRUD、`POST /{id}/statements`（multipart `file`，CSV）、`GET /{id}/statement-lines?from&to&unmatched`、`POST /{id}/match`（自動配對）、`POST|DELETE /{id}/statement-lines/{lid}/match`（手動配對、取消）。
+- 帳號用 `FieldProtector` 加密存 `account_no_enc`，另存末 4 碼供遮罩；清單一律遮罩，`GET /{id}` 只對「可看敏感欄位」的角色回完整帳號；稽核日誌不記完整帳號。
+- CSV 解析在 `Core.Banking.BankStatementCsv`（依標題名找欄位、民國／西元日期 `Core.Validation.RocDate`、UTF-8 或 Big5、有問題的列略過並回報列號）；配對在 `Core.Banking.BankMatching`（金額與方向相同、日期差 ≤ 3 天、一對一、取日期最近者）。重複匯入時，帳上已有的相同明細（日期、金額、摘要、餘額）略過。
+- 對帳單明細不計試用版筆數。由明細建立：`POST /quick-entries` 或 `POST /receipts` 帶 `bankAccountId` 與 `statementLineId`，伺服器在同一交易內檢查金額方向一致並配對（`Features/Banking/BankLinks`）。單據指定銀行帳戶時，拋轉傳票的銀行存款改記該帳戶的會計科目。
+- 前端 `features/banking/BankAccounts.tsx`；`QuickEntryCard`、`ReceiptEditor` 接受 `fromStatement` 預填，並在用到銀行時可選銀行帳戶。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

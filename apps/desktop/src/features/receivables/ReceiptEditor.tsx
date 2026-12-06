@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Decimal from "decimal.js";
 import { ApiError } from "../../api/http";
-import type { DocumentLock, OpenItem, Partner, PaymentMethod, Receipt } from "../../api/types";
+import type { BankAccount, DocumentLock, FromStatement, OpenItem, Partner, PaymentMethod, Receipt } from "../../api/types";
 import { formatNtd, parseAmount } from "../../lib/money";
 import { formatRoc, parseDateInput } from "../../lib/rocDate";
 import { useSession } from "../../session/session";
@@ -34,15 +34,28 @@ interface Row {
  * 收款單 (05-ui-spec.md): customer, date and method on top, the customer's open receivables to
  * settle below, entry preview on the right. Drafts are edited under the 單據編輯鎖.
  */
-export function ReceiptEditor({ companyId, receiptId, onClose }: { companyId: string; receiptId: string | null; onClose(): void }) {
+export function ReceiptEditor({
+  companyId,
+  receiptId,
+  onClose,
+  fromStatement,
+}: {
+  companyId: string;
+  receiptId: string | null;
+  onClose(): void;
+  /** 由對帳單建立 (B5): date and bank account come from the statement line; the total must equal it. */
+  fromStatement?: FromStatement;
+}) {
   const { call, session } = useSession();
   const base = `/companies/${companyId}/receipts`;
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [customers, setCustomers] = useState<Partner[]>([]);
   const [partnerId, setPartnerId] = useState("");
-  const [date, setDate] = useState(todayRoc);
+  const [date, setDate] = useState(() => (fromStatement ? formatRoc(fromStatement.date) : todayRoc()));
   const [method, setMethod] = useState<PaymentMethod>("bank");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(fromStatement?.description ?? "");
+  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+  const [bankAccountId, setBankAccountId] = useState(fromStatement?.bankAccountId ?? "");
   const [rows, setRows] = useState<Row[]>([]);
   const [lock, setLock] = useState<DocumentLock | null>(null);
   const [lockedBy, setLockedBy] = useState<string | null>(null);
@@ -60,6 +73,7 @@ export function ReceiptEditor({ companyId, receiptId, onClose }: { companyId: st
 
   useEffect(() => {
     call<Partner[]>(`/companies/${companyId}/partners?kind=customer`).then(({ data }) => setCustomers(data), () => undefined);
+    call<BankAccount[]>(`/companies/${companyId}/bank-accounts`).then(({ data }) => setBankAccounts(data), () => undefined);
   }, [call, companyId]);
 
   const loadItems = useCallback(
@@ -83,6 +97,7 @@ export function ReceiptEditor({ companyId, receiptId, onClose }: { companyId: st
       setDate(formatRoc(r.date));
       setMethod(r.paymentMethod);
       setNote(r.note ?? "");
+      setBankAccountId(r.bankAccountId ?? "");
       setLock(r.lock);
       if (r.status === "draft") void loadItems(r.partnerId, r);
     },
@@ -171,6 +186,8 @@ export function ReceiptEditor({ companyId, receiptId, onClose }: { companyId: st
       const body = {
         partnerId, date: iso, paymentMethod: method, note: note.trim() || null,
         allocations: chosen.map((r) => ({ lineId: r.item.lineId, amount: parseAmount(r.amount) })),
+        bankAccountId: method === "bank" && bankAccountId ? bankAccountId : null,
+        statementLineId: !receipt && fromStatement ? fromStatement.statementLineId : null,
       };
       const { data } = receipt
         ? await call<Receipt>(`${base}/${receipt.id}`, { method: "PUT", body, ifMatch: `"${receipt.version}"` })
@@ -246,6 +263,9 @@ export function ReceiptEditor({ companyId, receiptId, onClose }: { companyId: st
         <button type="button" className="btn btn-secondary" onClick={onClose}>回收款單清單</button>
       </div>
 
+      {fromStatement && !receipt && (
+        <Notice>由對帳單建立：{formatRoc(fromStatement.date)}　{fromStatement.description}　{formatNtd(fromStatement.amount)}。收款合計要等於這個金額，儲存後會自動配對。</Notice>
+      )}
       {receipt?.status === "draft" &&
         (editable ? (
           <Notice tone="info">這張單據由你編輯中，閒置 15 分鐘後會自動釋放給其他人。</Notice>
@@ -275,7 +295,7 @@ export function ReceiptEditor({ companyId, receiptId, onClose }: { companyId: st
               <label className="field-label" htmlFor="receipt-date">收款日期</label>
               <input id="receipt-date" className="input" value={date} disabled={!editable} onChange={(e) => setDate(e.target.value)} onBlur={() => { const iso = parseDateInput(date); if (iso) setDate(formatRoc(iso)); }} />
             </div>
-            <fieldset className="journal-types" disabled={!editable}>
+            <fieldset className="journal-types" disabled={!editable || !!fromStatement}>
               <legend className="field-label">收款方式</legend>
               {METHODS.map((m) => (
                 <label key={m.value} className="segment">
@@ -284,6 +304,17 @@ export function ReceiptEditor({ companyId, receiptId, onClose }: { companyId: st
                 </label>
               ))}
             </fieldset>
+            {method === "bank" && bankAccounts.length > 0 && (
+              <div className="field">
+                <label className="field-label" htmlFor="receipt-bank">銀行帳戶</label>
+                <select id="receipt-bank" className="input" value={bankAccountId} disabled={!editable || !!fromStatement} onChange={(e) => setBankAccountId(e.target.value)}>
+                  <option value="">不指定（記在銀行存款）</option>
+                  {bankAccounts.filter((b) => b.isActive || b.id === bankAccountId).map((b) => (
+                    <option key={b.id} value={b.id}>{b.name} {b.accountNoMasked}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="field">
               <label className="field-label" htmlFor="receipt-note">備註</label>
               <input id="receipt-note" className="input" maxLength={200} value={note} disabled={!editable} onChange={(e) => setNote(e.target.value)} />

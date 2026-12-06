@@ -7,11 +7,12 @@ import { formatRocMonth } from "../lib/rocDate";
 import { JournalEditor } from "../features/journal/JournalEditor";
 import { JournalList } from "../features/journal/JournalList";
 import { QuickEntryCard } from "../features/quick/QuickEntryCard";
+import { BankAccounts } from "../features/banking/BankAccounts";
 import { AgingReport } from "../features/receivables/AgingReport";
 import { CustomerList } from "../features/receivables/CustomerList";
 import { ReceiptEditor } from "../features/receivables/ReceiptEditor";
 import { ReceiptList } from "../features/receivables/ReceiptList";
-import type { QuickEntryKind } from "../api/types";
+import type { FromStatement, QuickEntryKind } from "../api/types";
 import { useSession } from "../session/session";
 import { Notice } from "../ui/Form";
 import { PRODUCT_NAME } from "./product";
@@ -20,13 +21,14 @@ import "./AppShell.css";
 
 type View =
   | { kind: "home" }
-  | { kind: "quick"; entryKind: QuickEntryKind }
+  | { kind: "quick"; entryKind: QuickEntryKind; from?: FromStatement }
   | { kind: "journal" }
   | { kind: "journal-edit"; id: string | null }
   | { kind: "customers" }
   | { kind: "receipts" }
-  | { kind: "receipt-edit"; id: string | null }
-  | { kind: "aging" };
+  | { kind: "receipt-edit"; id: string | null; from?: FromStatement }
+  | { kind: "aging" }
+  | { kind: "bank" };
 
 const MENU: { label: string; view: View; active: View["kind"][] }[] = [
   { label: "首頁", view: { kind: "home" }, active: ["home"] },
@@ -35,6 +37,7 @@ const MENU: { label: string; view: View; active: View["kind"][] }[] = [
   { label: "客戶與廠商", view: { kind: "customers" }, active: ["customers"] },
   { label: "收款單", view: { kind: "receipts" }, active: ["receipts", "receipt-edit"] },
   { label: "應收帳齡", view: { kind: "aging" }, active: ["aging"] },
+  { label: "銀行對帳", view: { kind: "bank" }, active: ["bank"] },
 ];
 
 interface Props {
@@ -125,11 +128,31 @@ export function AppShell({ company, onSignOut }: Props) {
         {view.kind === "customers" && <CustomerList companyId={company.id} />}
         {view.kind === "receipts" && <ReceiptList companyId={company.id} onOpen={(id) => setView({ kind: "receipt-edit", id })} />}
         {view.kind === "receipt-edit" && (
-          <ReceiptEditor key={view.id ?? "new"} companyId={company.id} receiptId={view.id} onClose={() => setView({ kind: "receipts" })} />
+          <ReceiptEditor
+            key={view.id ?? view.from?.statementLineId ?? "new"}
+            companyId={company.id}
+            receiptId={view.id}
+            fromStatement={view.from}
+            onClose={() => setView(view.from ? { kind: "bank" } : { kind: "receipts" })}
+          />
         )}
         {view.kind === "aging" && <AgingReport companyId={company.id} />}
+        {view.kind === "bank" && (
+          <BankAccounts
+            companyId={company.id}
+            onCreate={(kind, from) =>
+              setView(kind === "quick" ? { kind: "quick", entryKind: "expense", from } : { kind: "receipt-edit", id: null, from })
+            }
+          />
+        )}
         {view.kind === "quick" && (
-          <QuickEntryCard key={view.entryKind} companyId={company.id} initialKind={view.entryKind} />
+          <QuickEntryCard
+            key={view.from?.statementLineId ?? view.entryKind}
+            companyId={company.id}
+            initialKind={view.entryKind}
+            fromStatement={view.from}
+            onSaved={() => setView({ kind: "bank" })}
+          />
         )}
         {view.kind === "journal" && (
           <JournalList

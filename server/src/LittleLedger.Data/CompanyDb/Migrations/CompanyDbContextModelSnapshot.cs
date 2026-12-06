@@ -158,6 +158,134 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                     b.ToTable("attachments", (string)null);
                 });
 
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.BankAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("AccountNoEnc")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account_no_enc");
+
+                    b.Property<string>("AccountNoLast4")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account_no_last_4");
+
+                    b.Property<string>("BankCode")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("bank_code");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bank_accounts");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_bank_accounts_account_id");
+
+                    b.ToTable("bank_accounts", (string)null);
+                });
+
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.BankStatementLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("amount");
+
+                    b.Property<decimal?>("Balance")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("balance");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("bank_account_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("ImportBatchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("import_batch_id");
+
+                    b.Property<string>("ImportedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("imported_at");
+
+                    b.Property<Guid>("ImportedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("imported_by");
+
+                    b.Property<Guid?>("MatchedDocumentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("matched_document_id");
+
+                    b.Property<DateOnly>("TxnDate")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("txn_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bank_statement_lines");
+
+                    b.HasIndex("MatchedDocumentId")
+                        .HasDatabaseName("ix_bank_statement_lines_matched_document_id");
+
+                    b.HasIndex("BankAccountId", "TxnDate")
+                        .HasDatabaseName("ix_bank_statement_lines_bank_account_id_txn_date");
+
+                    b.ToTable("bank_statement_lines", (string)null);
+                });
+
             modelBuilder.Entity("LittleLedger.Data.CompanyDb.Document", b =>
                 {
                     b.Property<Guid>("Id")
@@ -172,6 +300,10 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                     b.Property<Guid?>("ApprovedBy")
                         .HasColumnType("TEXT")
                         .HasColumnName("approved_by");
+
+                    b.Property<Guid?>("BankAccountId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("bank_account_id");
 
                     b.Property<string>("CategoryCode")
                         .HasMaxLength(30)
@@ -308,6 +440,9 @@ namespace LittleLedger.Data.CompanyDb.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_documents");
+
+                    b.HasIndex("BankAccountId")
+                        .HasDatabaseName("ix_documents_bank_account_id");
 
                     b.HasIndex("DocDate")
                         .HasDatabaseName("ix_documents_doc_date");
@@ -787,8 +922,40 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                         .HasConstraintName("fk_accounts_accounts_parent_id");
                 });
 
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.BankAccount", b =>
+                {
+                    b.HasOne("LittleLedger.Data.CompanyDb.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_accounts_accounts_account_id");
+                });
+
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.BankStatementLine", b =>
+                {
+                    b.HasOne("LittleLedger.Data.CompanyDb.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_statement_lines_bank_accounts_bank_account_id");
+
+                    b.HasOne("LittleLedger.Data.CompanyDb.Document", null)
+                        .WithMany()
+                        .HasForeignKey("MatchedDocumentId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_bank_statement_lines_documents_matched_document_id");
+                });
+
             modelBuilder.Entity("LittleLedger.Data.CompanyDb.Document", b =>
                 {
+                    b.HasOne("LittleLedger.Data.CompanyDb.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_documents_bank_accounts_bank_account_id");
+
                     b.HasOne("LittleLedger.Data.CompanyDb.JournalEntry", null)
                         .WithMany()
                         .HasForeignKey("EntryId")

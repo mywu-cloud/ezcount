@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
+using LittleLedger.Api.Features.Banking;
 using LittleLedger.Api.Features.Journal;
 using LittleLedger.Api.Features.Trial;
 using LittleLedger.Api.Infrastructure;
@@ -18,7 +19,8 @@ namespace LittleLedger.Api.Features.QuickEntries;
 
 public sealed record QuickEntryInput(
     QuickEntryKind? Kind, DateOnly? Date, string? CategoryCode, PaymentMethod? PaymentMethod, PaymentMethod? ToPaymentMethod,
-    decimal? Amount, string? CounterpartyName, string? Note, bool? HasInvoice, string? InvoiceNo);
+    decimal? Amount, string? CounterpartyName, string? Note, bool? HasInvoice, string? InvoiceNo,
+    Guid? BankAccountId = null, Guid? StatementLineId = null);
 
 public sealed record QuickEntryLineDto(Side Side, Guid AccountId, string AccountCode, string AccountName, decimal Amount);
 
@@ -27,7 +29,7 @@ public sealed record AttachmentDto(Guid Id, string FileName, string Mime, long S
 public sealed record QuickEntryDto(
     Guid Id, string DocNo, DateOnly Date, QuickEntryKind Kind, string? CategoryCode, string? CategoryLabel,
     PaymentMethod PaymentMethod, PaymentMethod? ToPaymentMethod, decimal Amount, string? CounterpartyName, string? Note,
-    string? InvoiceNo, EntryStatus Status, Guid? EntryId, string? EntryNo, int Version,
+    string? InvoiceNo, EntryStatus Status, Guid? EntryId, string? EntryNo, Guid? BankAccountId, int Version,
     IReadOnlyList<QuickEntryLineDto> Lines, IReadOnlyList<AttachmentDto> Attachments);
 
 public sealed record MappedAccountDto(Guid? AccountId, string AccountName, string? AccountCode);
@@ -142,10 +144,11 @@ public static class QuickEntryEndpoints
             // 04-api.md: the trial check first, counted inside this (BEGIN IMMEDIATE) transaction.
             TrialGuard.EnsureCanCreate(edition, await TrialCounter.CountAsync(ctx.Book, ct));
             await EnsurePeriodOpenAsync(ctx, date, ct);
+            var bank = await BankLinks.ResolveAsync(ctx.Book, input.BankAccountId, BankLinks.QuickEntryUsesBank(kind, method, toMethod), ct);
             var byName = await PostableByNameAsync(ctx.Book, ct);
-            var debit = Resolve(byName, plan.DebitAccountName);
-            var credit = Resolve(byName, plan.CreditAccountName);
-            var lines = new List<JournalLineInput> { new(debit.Id, amount, 0m, null, null), new(credit.Id, 0m, amount, null, null) };
+            var debit = BankLinks.Override(plan.DebitAccountName, bank) ?? Resolve(byName, plan.DebitAccountName).Id;
+            var credit = BankLinks.Override(plan.CreditAccountName, bank) ?? Resolve(byName, plan.CreditAccountName).Id;
+            var lines = new List<JournalLineInput> { new(debit, amount, 0m, null, null), new(credit, 0m, amount, null, null) };
             await ValidateLinesAsync(ctx, lines, ct);
             JournalEngine.EnsureBalanced(lines);
 
@@ -185,11 +188,14 @@ public static class QuickEntryEndpoints
                 Id = docId, DocType = DocumentType.QuickEntry, DocNo = QuickEntryRules.NextDocNumber(date, last), DocDate = date,
                 QuickKind = kind, CategoryCode = category, PaymentMethod = method, ToPaymentMethod = toMethod,
                 CounterpartyName = counterparty, Note = note, InvoiceNo = invoiceNo, Status = entry.Status,
-                Subtotal = amount, Tax = 0m, Total = amount, EntryId = entryId, CountsTowardTrial = true,
+                Subtotal = amount, Tax = 0m, Total = amount, EntryId = entryId, CountsTowardTrial = true, BankAccountId = bank?.Id,
                 CreatedAt = now, CreatedBy = ctx.UserId, UpdatedAt = now, UpdatedBy = ctx.UserId,
             };
             ctx.Book.JournalEntries.Add(entry);
             ctx.Book.Documents.Add(d);
+            await ctx.Book.SaveChangesAsync(ct);
+            // 由對帳單建立 (B5): the card takes the statement line it came from.
+            await BankLinks.ClaimLineAsync(ctx.Book, input.StatementLineId, bank, BankLinks.SignedBankAmount(d) ?? 0m, docId, ct);
             await ctx.Book.SaveChangesAsync(ct);
             var dto = await DtoAsync(ctx.Book, d, ct);
             await audit.AppendAsync("create", "document", docId.ToString(), null, dto, companyId: cid, userId: ctx.UserId, ct: ct);
@@ -367,6 +373,6 @@ public static class QuickEntryEndpoints
             .OrderBy(a => a.UploadedAt).Select(a => new AttachmentDto(a.Id, a.FileName, a.Mime, a.Size, a.UploadedAt)).ToListAsync(ct);
         return new QuickEntryDto(d.Id, d.DocNo, d.DocDate, d.QuickKind ?? QuickEntryKind.Expense, d.CategoryCode,
             QuickEntryRules.FindCategory(d.CategoryCode)?.Label, d.PaymentMethod ?? PaymentMethod.Cash, d.ToPaymentMethod, WithCents(d.Total),
-            d.CounterpartyName, d.Note, d.InvoiceNo, d.Status, d.EntryId, entry?.EntryNo, d.Version, lines, attachments);
+            d.CounterpartyName, d.Note, d.InvoiceNo, d.Status, d.EntryId, entry?.EntryNo, d.BankAccountId, d.Version, lines, attachments);
     }
 }

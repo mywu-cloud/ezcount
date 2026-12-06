@@ -91,12 +91,15 @@ test("只用鍵盤完成一張 3 列傳票並送出", async ({ page }) => {
   await expect(page.getByText("已審核，可以過帳。")).toBeVisible();
   await tabTo(page, "過帳");
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/已過帳，傳票號碼 2026120001/)).toBeVisible();
-  await expect(page.getByText(/試用版\s*已用 1／20 筆/)).toBeVisible();
+  // Other specs may have posted December entries first: take the number from the message.
+  const posted = page.getByText(/已過帳，傳票號碼 2026120\d{3}/);
+  await expect(posted).toBeVisible();
+  const entryNo = /2026120\d{3}/.exec(await posted.innerText())![0];
+  await expect(page.getByText(/試用版\s*已用 \d+／20 筆/)).toBeVisible();
 
   // It is in the list.
   await page.getByRole("button", { name: "回傳票清單" }).click();
-  await expect(page.getByRole("button", { name: "2026120001" })).toBeVisible();
+  await expect(page.getByRole("button", { name: entryNo })).toBeVisible();
   await expect(page.getByRole("cell", { name: "NT$ 26,234.50" })).toBeVisible();
 });
 

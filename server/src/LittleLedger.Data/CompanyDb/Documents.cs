@@ -35,6 +35,8 @@ public sealed class Document : Tracked
     public Guid? EntryId { get; set; }
     public bool CountsTowardTrial { get; set; }
 
+    /// <summary>The bank account money moved through (B5); null = the generic 銀行存款 account.</summary>
+    public Guid? BankAccountId { get; set; }
     /// <summary>收款單: the customer.</summary>
     public Guid? PartnerId { get; set; }
     public Guid? SubmittedBy { get; set; }
