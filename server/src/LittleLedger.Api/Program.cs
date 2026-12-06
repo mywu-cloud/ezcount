@@ -89,6 +89,7 @@ app.MapBankEndpoints();
 app.MapWithholdingEndpoints();
 app.MapPeriodEndpoints();
 app.MapReportEndpoints();
+app.MapDashboardEndpoints();
 app.MapTrialEndpoints();
 app.MapHub<NotifyHub>(NotifyHub.Path);
 

@@ -10,6 +10,8 @@ import { QuickEntryCard } from "../features/quick/QuickEntryCard";
 import { BankAccounts } from "../features/banking/BankAccounts";
 import { WithholdingPage } from "../features/withholding/WithholdingPage";
 import { PeriodsPage } from "../features/periods/PeriodsPage";
+import { Dashboard } from "../features/dashboard/Dashboard";
+import { loadMode, saveMode } from "../features/dashboard/model";
 import { ReportsPage } from "../features/reports/ReportsPage";
 import { defaultQuery } from "../features/reports/model";
 import { AgingReport } from "../features/receivables/AgingReport";
@@ -37,17 +39,18 @@ type View =
   | { kind: "periods" }
   | { kind: "reports"; query: ReportQuery };
 
-const MENU: { label: string; view: View; active: View["kind"][] }[] = [
+/** `pro`: shown only in 專業模式 (簡易模式 hides them from the menu; permissions are unchanged). */
+const MENU: { label: string; view: View; active: View["kind"][]; pro?: boolean }[] = [
   { label: "首頁", view: { kind: "home" }, active: ["home"] },
   { label: "收支記帳", view: { kind: "quick", entryKind: "expense" }, active: ["quick"] },
-  { label: "傳票", view: { kind: "journal" }, active: ["journal", "journal-edit"] },
+  { label: "傳票", view: { kind: "journal" }, active: ["journal", "journal-edit"], pro: true },
   { label: "客戶與廠商", view: { kind: "customers" }, active: ["customers"] },
   { label: "收款單", view: { kind: "receipts" }, active: ["receipts", "receipt-edit"] },
   { label: "應收帳齡", view: { kind: "aging" }, active: ["aging"] },
   { label: "銀行對帳", view: { kind: "bank" }, active: ["bank"] },
   { label: "扣繳與補充保費", view: { kind: "withholding" }, active: ["withholding"] },
   { label: "報表", view: { kind: "reports", query: defaultQuery() }, active: ["reports"] },
-  { label: "月結關帳", view: { kind: "periods" }, active: ["periods"] },
+  { label: "月結關帳", view: { kind: "periods" }, active: ["periods"], pro: true },
 ];
 
 /** 關帳廣播 (02-architecture.md: 關帳前廣播，關帳後該期間寫入一律拒絕). */
@@ -83,6 +86,7 @@ export function AppShell({ company, onSignOut }: Props) {
   const [periodVersion, setPeriodVersion] = useState(0);
   const accessToken = session?.accessToken ?? "";
   const userId = session?.user.id;
+  const [mode, setMode] = useState(() => loadMode(userId));
 
   useEffect(() => {
     let cancelled = false;
@@ -141,7 +145,7 @@ export function AppShell({ company, onSignOut }: Props) {
       </header>
       <nav className="shell-sidebar" aria-label="主選單">
         <ul className="shell-menu">
-          {MENU.map((m) => (
+          {MENU.filter((m) => mode === "pro" || !m.pro).map((m) => (
             <li key={m.label}>
               <button
                 type="button"
@@ -220,47 +224,25 @@ export function AppShell({ company, onSignOut }: Props) {
         )}
         {view.kind === "home" && (
           <>
-            <h1 className="shell-title">首頁</h1>
-            {trial?.edition === "trial" && trial.limit !== null && (
-              <Notice tone={trial.warning || trial.full ? "warning" : "info"}>
-                試用版可建立 {trial.limit} 筆交易紀錄，已用 {trial.used} 筆
-              </Notice>
-            )}
             {upgradeNote && (
               <Notice>
                 升級功能將於下一版提供，屆時輸入正式授權即可解除限制，現有資料完整保留。
               </Notice>
             )}
-            <div className="shell-quick">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setView({ kind: "quick", entryKind: "income" })}
-              >
-                ＋收入
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setView({ kind: "quick", entryKind: "expense" })}
-              >
-                ＋支出
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setView({ kind: "receipt-edit", id: null })}
-              >
-                ＋收款
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setView({ kind: "journal-edit", id: null })}
-              >
-                ＋傳票
-              </button>
-            </div>
+            <Dashboard
+              companyId={company.id}
+              trial={trial}
+              mode={mode}
+              onMode={(m) => {
+                setMode(m);
+                saveMode(userId, m);
+              }}
+              onIncome={() => setView({ kind: "quick", entryKind: "income" })}
+              onExpense={() => setView({ kind: "quick", entryKind: "expense" })}
+              onReceipt={() => setView({ kind: "receipt-edit", id: null })}
+              onJournal={() => setView({ kind: "journal-edit", id: null })}
+              onOpen={(target) => setView(target === "journal" ? { kind: "journal" } : { kind: target })}
+            />
           </>
         )}
       </main>

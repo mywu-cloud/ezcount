@@ -189,6 +189,12 @@ docs/                             規格文件
 - 應收帳齡的計算在 `ReceiptEndpoints.AgingRowsAsync`，`/receivables/aging` 與報表共用。
 - 前端 `features/reports/`：`ReportsPage`（左側報表、條件列、仿紙本預覽、匯出）、`model.ts`（網址、格式、展開）；查詢條件存在 `AppShell` 的 view，從傳票返回時保留。下載用 `lib/download.ts`。
 
+## 首頁儀表板（B9）
+
+- 端點 `GET /companies/{cid}/dashboard?month=YYYY-MM`（report.view）：本月收入／支出／淨利、應收未收（含逾期）、本期營業稅預估（401／403 才有）、近 6 個月趨勢、待辦（`TodoKind`）。數字的計算在 `Core.Reports.DashboardBuilder`，口徑與綜合損益表、帳齡表相同，測試會比對兩者。
+- 前端 `features/dashboard/`：`Dashboard`（試用版時第 4 張卡改為筆數）、`model.ts`（待辦文字與去處、趨勢長條比例、簡易／專業模式存 localStorage）。簡易模式只隱藏 `MENU` 裡標 `pro` 的項目，不影響權限。
+- 只給螢幕閱讀器的文字用共用的 `.visually-hidden`（`ui/ui.css`）。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

@@ -107,6 +107,7 @@ public class PermissionTests : IAsyncLifetime
         { "GET", "/api/v1/companies/{cid:guid}/withholdings/summary" },
         { "GET", "/api/v1/companies/{cid:guid}/periods" },
         { "GET", "/api/v1/companies/{cid:guid}/reports/{name}" },
+        { "GET", "/api/v1/companies/{cid:guid}/dashboard" },
         { "POST", "/api/v1/companies/{cid:guid}/periods/{ym}/close" },
         { "POST", "/api/v1/companies/{cid:guid}/periods/{ym}/reopen" },
         { "GET", "/api/v1/companies/{cid:guid}/partners" },

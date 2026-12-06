@@ -457,3 +457,31 @@ export interface ReportQuery {
   accountId: string | null;
   partnerId: string | null;
 }
+
+// ---------- 首頁儀表板 (B9) ----------
+
+export interface MonthFigures {
+  month: string;
+  income: string;
+  expense: string;
+  net: string;
+}
+
+export type TodoKind = "to_approve" | "to_post" | "drafts" | "receivables_overdue" | "statement_lines_unmatched" | "periods_open";
+
+export interface Todo {
+  kind: TodoKind;
+  count: number;
+  amount?: string | null;
+  period?: string | null;
+}
+
+export interface Dashboard {
+  month: string;
+  asOf: string;
+  current: MonthFigures;
+  receivables: { total: string; overdue: string; overdueCustomers: number };
+  vat: { periodFrom: string; periodTo: string; output: string; input: string; payable: string } | null;
+  trend: MonthFigures[];
+  todos: Todo[];
+}

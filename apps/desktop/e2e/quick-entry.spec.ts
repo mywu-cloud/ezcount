@@ -13,7 +13,7 @@ test("支出 → 店面租金 → 銀行存款", async ({ page }) => {
   const usedText = await page.getByText(/已用 \d+／20 筆/).first().innerText();
   const used = Number(/已用 (\d+)／20/.exec(usedText)![1]);
 
-  await page.getByRole("button", { name: "＋支出" }).click();
+  await page.getByRole("button", { name: "＋記支出" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "收支記帳" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "支出" })).toHaveAttribute("aria-checked", "true");
 

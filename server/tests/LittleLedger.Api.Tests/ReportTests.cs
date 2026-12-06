@@ -188,4 +188,38 @@ public class ReportTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(C("/reports/balance-sheet?format=pdf"))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(C("/reports/balance-sheet?format=xlsx"))).StatusCode);
     }
+
+    // ---------- B9 首頁儀表板 ----------
+
+    [Fact]
+    public async Task Dashboard_figures_agree_with_the_reports()
+    {
+        var march = await (await _admin.GetAsync(C("/dashboard?month=2026-03"))).ReadJsonAsync();
+        var income = await JsonAsync("income-statement?from=2026-03-01&to=2026-03-31");
+        var current = march.GetProperty("current");
+        Assert.Equal("50000.00", current.GetProperty("income").GetString());
+        Assert.Equal("0.00", current.GetProperty("expense").GetString());
+        Assert.Equal(Cell(income, "本期淨利（淨損）", "amount"), current.GetProperty("net").GetString());
+        Assert.Equal("2026-03-31", march.GetProperty("asOf").GetString());
+
+        var now = await (await _admin.GetAsync(C("/dashboard"))).ReadJsonAsync();
+        Assert.Equal("2026-12", now.GetProperty("month").GetString());
+        var aging = await JsonAsync("ar-aging?to=2026-12-05");
+        var receivables = now.GetProperty("receivables");
+        Assert.Equal(Cell(aging, "合計", "total"), receivables.GetProperty("total").GetString());
+        Assert.Equal("52500.00", receivables.GetProperty("overdue").GetString());
+        Assert.Equal(1, receivables.GetProperty("overdueCustomers").GetInt32());
+        Assert.Equal(6, now.GetProperty("trend").GetArrayLength());
+        Assert.Equal("2026-07", now.GetProperty("trend")[0].GetProperty("month").GetString());
+        var vat = now.GetProperty("vat");
+        Assert.Equal(("2026-11-01", "0.00"), (vat.GetProperty("periodFrom").GetString(), vat.GetProperty("payable").GetString()));
+
+        var todos = now.GetProperty("todos").EnumerateArray().ToDictionary(t => t.GetProperty("kind").GetString()!);
+        Assert.Equal(1, todos["drafts"].GetProperty("count").GetInt32());
+        Assert.Equal(1, todos["receivables_overdue"].GetProperty("count").GetInt32());
+        Assert.Equal((11, "2026-01"), (todos["periods_open"].GetProperty("count").GetInt32(), todos["periods_open"].GetProperty("period").GetString()));
+        Assert.False(todos.ContainsKey("to_approve"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await _admin.GetAsync(C("/dashboard?month=2026-13"))).StatusCode);
+    }
 }

@@ -109,7 +109,7 @@ public static class ReportEndpoints
     /// Posted lines up to <paramref name="to"/>. A user limited to some departments sees only entries
     /// with no line outside them (the same rule as the 傳票 list); <paramref name="dept"/> keeps one department's lines.
     /// </summary>
-    private static async Task<List<LedgerLine>> LoadLinesAsync(Ctx ctx, DateOnly to, Guid? dept, CancellationToken ct)
+    internal static async Task<List<LedgerLine>> LoadLinesAsync(Ctx ctx, DateOnly to, Guid? dept, CancellationToken ct)
     {
         var entries = ctx.Book.JournalEntries.AsNoTracking().Where(e => e.Status == EntryStatus.Posted && e.EntryDate <= to);
         if (ctx.DeptScope is { } scope)
