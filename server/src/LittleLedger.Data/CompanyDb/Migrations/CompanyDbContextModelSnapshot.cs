@@ -889,9 +889,26 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("closed_by");
 
+                    b.Property<Guid?>("ClosingEntryId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("closing_entry_id");
+
                     b.Property<int>("Month")
                         .HasColumnType("INTEGER")
                         .HasColumnName("month");
+
+                    b.Property<string>("ReopenReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("reopen_reason");
+
+                    b.Property<string>("ReopenedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("reopened_at");
+
+                    b.Property<Guid?>("ReopenedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("reopened_by");
 
                     b.Property<string>("Status")
                         .IsRequired()

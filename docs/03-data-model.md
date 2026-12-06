@@ -107,7 +107,7 @@ role_permissions：
 
 ### periods 會計期間
 
-`id`、`year`、`month`、`status`（open／closed）、`closed_by`、`closed_at`。
+`id`、`year`、`month`、`status`（open／closed）、`closed_by`、`closed_at`、`reopened_by`、`reopened_at`、`reopen_reason`（最後一次反關帳）、`closing_entry_id`（年度最後一個月關帳時產生的年結結轉傳票）。沒有紀錄的月份視為未關帳。
 
 ### journal_entries 傳票
 

@@ -9,11 +9,12 @@ import { JournalList } from "../features/journal/JournalList";
 import { QuickEntryCard } from "../features/quick/QuickEntryCard";
 import { BankAccounts } from "../features/banking/BankAccounts";
 import { WithholdingPage } from "../features/withholding/WithholdingPage";
+import { PeriodsPage } from "../features/periods/PeriodsPage";
 import { AgingReport } from "../features/receivables/AgingReport";
 import { CustomerList } from "../features/receivables/CustomerList";
 import { ReceiptEditor } from "../features/receivables/ReceiptEditor";
 import { ReceiptList } from "../features/receivables/ReceiptList";
-import type { FromStatement, QuickEntryKind } from "../api/types";
+import type { FromStatement, PeriodEvent, PeriodEventKind, QuickEntryKind } from "../api/types";
 import { useSession } from "../session/session";
 import { Notice } from "../ui/Form";
 import { PRODUCT_NAME } from "./product";
@@ -30,7 +31,8 @@ type View =
   | { kind: "receipt-edit"; id: string | null; from?: FromStatement }
   | { kind: "aging" }
   | { kind: "bank" }
-  | { kind: "withholding" };
+  | { kind: "withholding" }
+  | { kind: "periods" };
 
 const MENU: { label: string; view: View; active: View["kind"][] }[] = [
   { label: "首頁", view: { kind: "home" }, active: ["home"] },
@@ -41,7 +43,21 @@ const MENU: { label: string; view: View; active: View["kind"][] }[] = [
   { label: "應收帳齡", view: { kind: "aging" }, active: ["aging"] },
   { label: "銀行對帳", view: { kind: "bank" }, active: ["bank"] },
   { label: "扣繳與補充保費", view: { kind: "withholding" }, active: ["withholding"] },
+  { label: "月結關帳", view: { kind: "periods" }, active: ["periods"] },
 ];
+
+/** 關帳廣播 (02-architecture.md: 關帳前廣播，關帳後該期間寫入一律拒絕). */
+export function periodNoticeText(kind: PeriodEventKind, e: PeriodEvent): string {
+  const month = formatRocMonth(e.period);
+  switch (kind) {
+    case "closing":
+      return `${e.displayName} 正在關帳 ${month}，請先儲存正在編輯的 ${month} 資料；關帳後這個月改為唯讀。`;
+    case "closed":
+      return `${month} 已由 ${e.displayName} 關帳，這個月的資料改為唯讀。`;
+    case "reopened":
+      return `${month} 已由 ${e.displayName} 反關帳，可以再修改這個月的資料。`;
+  }
+}
 
 interface Props {
   company: Company;
@@ -59,7 +75,10 @@ export function AppShell({ company, onSignOut }: Props) {
   const [taxVersion, setTaxVersion] = useState<string | null>(null);
   const [upgradeNote, setUpgradeNote] = useState(false);
   const [view, setView] = useState<View>({ kind: "home" });
+  const [periodNotice, setPeriodNotice] = useState<{ kind: PeriodEventKind; event: PeriodEvent } | null>(null);
+  const [periodVersion, setPeriodVersion] = useState(0);
   const accessToken = session?.accessToken ?? "";
+  const userId = session?.user.id;
 
   useEffect(() => {
     let cancelled = false;
@@ -79,7 +98,12 @@ export function AppShell({ company, onSignOut }: Props) {
   useEffect(() => {
     let stop: (() => void) | undefined;
     let cancelled = false;
-    connectNotifications(company.id, () => accessToken, setTrial).then(
+    const onPeriod = (kind: PeriodEventKind, event: PeriodEvent) => {
+      // The person closing sees the result on the page itself.
+      if (event.userId !== userId) setPeriodNotice({ kind, event });
+      if (kind !== "closing") setPeriodVersion((v) => v + 1);
+    };
+    connectNotifications(company.id, () => accessToken, setTrial, onPeriod).then(
       (c) => (cancelled ? void c.stop() : (stop = () => void c.stop())),
       () => undefined, // live updates are a convenience; the status is still fetched above
     );
@@ -87,7 +111,7 @@ export function AppShell({ company, onSignOut }: Props) {
       cancelled = true;
       stop?.();
     };
-  }, [company.id, accessToken]);
+  }, [company.id, accessToken, userId]);
 
   const today = new Date();
   const period = formatRocMonth(
@@ -128,6 +152,14 @@ export function AppShell({ company, onSignOut }: Props) {
         </ul>
       </nav>
       <main className="shell-main">
+        {periodNotice && (
+          <div className="shell-period-notice">
+            <Notice tone={periodNotice.kind === "closing" ? "warning" : "info"}>
+              {periodNoticeText(periodNotice.kind, periodNotice.event)}
+              <button type="button" className="btn btn-link" onClick={() => setPeriodNotice(null)}>知道了</button>
+            </Notice>
+          </div>
+        )}
         {view.kind === "customers" && <CustomerList companyId={company.id} />}
         {view.kind === "receipts" && <ReceiptList companyId={company.id} onOpen={(id) => setView({ kind: "receipt-edit", id })} />}
         {view.kind === "receipt-edit" && (
@@ -141,6 +173,7 @@ export function AppShell({ company, onSignOut }: Props) {
         )}
         {view.kind === "aging" && <AgingReport companyId={company.id} />}
         {view.kind === "withholding" && <WithholdingPage companyId={company.id} />}
+        {view.kind === "periods" && <PeriodsPage companyId={company.id} version={periodVersion} />}
         {view.kind === "bank" && (
           <BankAccounts
             companyId={company.id}

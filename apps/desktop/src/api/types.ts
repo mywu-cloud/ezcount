@@ -362,3 +362,39 @@ export interface WithholdingSummary {
   tax: string;
   nhi: string;
 }
+
+// ---------- 月結關帳 (B7) ----------
+
+export type PeriodStatus = "open" | "closed";
+
+export interface AccountingPeriod {
+  /** YYYY-MM */
+  period: string;
+  status: PeriodStatus;
+  isFiscalYearEnd: boolean;
+  closedAt: string | null;
+  closedByName: string | null;
+  reopenedAt: string | null;
+  reopenedByName: string | null;
+  reopenReason: string | null;
+  closingEntryId: string | null;
+  closingEntryNo: string | null;
+  unpostedEntries: number;
+  unpostedDocuments: number;
+}
+
+export interface PeriodList {
+  startPeriod: string;
+  fiscalStartMonth: number;
+  /** Newest month first. */
+  periods: AccountingPeriod[];
+}
+
+/** period.closing／closed／reopened. */
+export interface PeriodEvent {
+  period: string;
+  userId: string;
+  displayName: string;
+}
+
+export type PeriodEventKind = "closing" | "closed" | "reopened";

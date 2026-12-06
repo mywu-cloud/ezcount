@@ -171,6 +171,16 @@ docs/                             規格文件
 - 一筆扣繳付款＝`documents.doc_type = payment`（單號 `P`＋年月＋4 碼，計 1 筆；`subtotal` 給付總額、`tax` 代扣合計、`total` 實付）＋`withholdings` 一列＋一張付款傳票（借 費用、貸 代扣所得稅／代扣二代健保補充保費／現金或銀行存款）。所得人身分證號加密，畫面與稽核日誌只有遮罩。
 - 年度扣繳媒體檔尚未實作：需要財政部「綜合所得稅資料電子申報作業要點」原文放進 `docs/specs/` 後再做。
 
+## 月結與關帳（B7）
+
+- 端點 `/companies/{cid}/periods`：`GET`（gl.view，啟用月份到上個月，新到舊）、`POST /{ym}/close`（gl.post）、`POST /{ym}/reopen`（system.update，body `reason` 必填）；`ym` 是 `YYYY-MM`。
+- 規則在 `Core.Accounting.PeriodRules`（`YearMonth`、依序關帳／反關帳、有未過帳資料不能關帳、會計年度最後一個月、年結結轉分錄）。`PeriodStatus` 放在 Core（JSON 列舉轉換只處理 `LittleLedger.Core` 命名空間的列舉）。
+- 所有寫入路徑在交易內呼叫 `JournalEntryEndpoints.EnsurePeriodOpenAsync(ctx, 日期)`（新日期與原日期都要查）；新增寫入總帳或修改單據的端點也必須呼叫，否則關帳擋不住。
+- 年度最後一個月關帳時產生 `closing` 傳票（`source_type = period`，不計試用版），收入、費用結清轉「累積盈虧」；反關帳作廢它。報表（B8）的損益要排除 `closing` 傳票。
+- 已有關帳月份時，公司的啟用月份、會計年度起始月不能改（409 `PERIOD_SETTINGS_LOCKED`）。
+- 廣播 `period.closing／closed／reopened`（`Notifier.PeriodAsync`）；前端 `features/periods/PeriodsPage.tsx`，`AppShell` 顯示其他使用者的關帳提示。
+- 傳票 DTO 的金額一律補到 2 位小數（SQLite 讀回可能是 `80000.0`）。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

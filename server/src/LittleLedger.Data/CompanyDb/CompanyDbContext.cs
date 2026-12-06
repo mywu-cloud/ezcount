@@ -52,6 +52,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
         {
             e.ToTable("periods");
             e.HasIndex(x => new { x.Year, x.Month }).IsUnique();
+            e.Property(x => x.ReopenReason).HasMaxLength(200);
         });
 
         b.Entity<JournalEntry>(e =>

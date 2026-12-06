@@ -49,3 +49,10 @@ export function formatRocMonth(isoMonth: string): string {
   const [y, m] = isoMonth.split("-");
   return `${Number(y) - ROC_OFFSET}/${m}`;
 }
+
+/** An instant (ISO 8601 with offset) in local time: "115/12/05 14:03". */
+export function formatRocDateTime(isoInstant: string): string {
+  const d = new Date(isoInstant);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear() - ROC_OFFSET}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}

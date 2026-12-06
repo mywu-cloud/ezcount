@@ -3,12 +3,6 @@ using LittleLedger.Data.SystemDb;
 
 namespace LittleLedger.Data.CompanyDb;
 
-public enum PeriodStatus
-{
-    Open,
-    Closed,
-}
-
 /// <summary>會計期間 (one row per month once it is closed or reopened; missing = open).</summary>
 public sealed class Period
 {
@@ -18,6 +12,12 @@ public sealed class Period
     public PeriodStatus Status { get; set; }
     public Guid? ClosedBy { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
+    /// <summary>Last 反關帳 (kept after closing again, for the record).</summary>
+    public Guid? ReopenedBy { get; set; }
+    public DateTimeOffset? ReopenedAt { get; set; }
+    public string? ReopenReason { get; set; }
+    /// <summary>年結結轉傳票 made when this month (a fiscal year end) was closed; voided on reopen.</summary>
+    public Guid? ClosingEntryId { get; set; }
 }
 
 /// <summary>傳票 (03-data-model.md journal_entries).</summary>

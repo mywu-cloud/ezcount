@@ -43,13 +43,13 @@ public sealed record JournalEntryDto(
     {
         var totals = JournalEngine.Totals(e.Lines.Select(ToInput));
         return new JournalEntryDto(
-            e.Id, e.EntryNo, e.EntryDate, e.EntryType, e.Memo, e.Status, totals.Debit, totals.Credit, totals.IsBalanced, e.CountsTowardTrial,
+            e.Id, e.EntryNo, e.EntryDate, e.EntryType, e.Memo, e.Status, totals.Debit + 0.00m, totals.Credit + 0.00m, totals.IsBalanced, e.CountsTowardTrial,
             e.CreatedBy, e.CreatedAt, e.SubmittedBy, e.SubmittedAt, e.ApprovedBy, e.ApprovedAt, e.PostedBy, e.PostedAt,
             e.VoidedBy, e.VoidedAt, e.VoidReason, e.Version,
             accounts is null ? null : e.Lines.OrderBy(l => l.LineNo).Select(l =>
             {
                 var a = accounts.GetValueOrDefault(l.AccountId);
-                return new JournalLineDto(l.LineNo, l.AccountId, a?.Code ?? "", a?.Name ?? "", l.Debit, l.Credit, l.Memo, l.DeptId, l.ProjectId, l.PartnerId);
+                return new JournalLineDto(l.LineNo, l.AccountId, a?.Code ?? "", a?.Name ?? "", l.Debit + 0.00m, l.Credit + 0.00m, l.Memo, l.DeptId, l.ProjectId, l.PartnerId);
             }).ToList());
     }
 

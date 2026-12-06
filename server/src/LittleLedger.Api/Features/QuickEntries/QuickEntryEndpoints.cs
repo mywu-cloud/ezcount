@@ -313,6 +313,7 @@ public static class QuickEntryEndpoints
             var d = await LoadAsync(ctx.Book, id, ct);
             if (d.Status == EntryStatus.Void)
                 throw new ApiException(StatusCodes.Status409Conflict, "DOCUMENT_VOID", "這筆記錄已作廢", "已作廢的記錄不能再加附件。");
+            await EnsurePeriodOpenAsync(ctx, d.DocDate, ct);
             if (await ctx.Book.Attachments.CountAsync(a => a.Entity == AttachmentEntity && a.EntityId == id, ct) >= MaxAttachmentsPerEntry)
                 throw new ApiException(StatusCodes.Status409Conflict, "TOO_MANY_ATTACHMENTS", "附件數量已達上限",
                     $"每筆記錄最多 {MaxAttachmentsPerEntry} 個附件。");

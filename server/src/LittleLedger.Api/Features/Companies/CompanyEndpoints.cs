@@ -3,10 +3,12 @@ using System.Security.Claims;
 using LittleLedger.Api.Security;
 using LittleLedger.Core.Security;
 using LittleLedger.Api.Infrastructure;
+using LittleLedger.Core.Accounting;
 using LittleLedger.Core.Domain;
 using LittleLedger.Core.Trial;
 using LittleLedger.Core.Validation;
 using LittleLedger.Data;
+using LittleLedger.Data.CompanyDb;
 using LittleLedger.Data.SystemDb;
 using Microsoft.EntityFrameworkCore;
 
@@ -114,6 +116,7 @@ public static class CompanyEndpoints
         CompanyInput input,
         ClaimsPrincipal principal,
         SystemDbContext db,
+        CompanyBooks books,
         AuditWriter audit,
         TimeProvider clock,
         HttpRequest request,
@@ -122,6 +125,17 @@ public static class CompanyEndpoints
     {
         var expectedVersion = Versioning.RequireIfMatch(request);
         Validate(input);
+
+        // Once a month is closed (B7) the start month and fiscal year are fixed: moving them would
+        // change which months exist and which month ends the year (年結).
+        var current = await db.Companies.AsNoTracking().FirstOrDefaultAsync(c => c.Id == cid, ct) ?? throw ApiErrors.NotFound("公司");
+        if (current.SandboxOf is null && (current.StartPeriod != input.StartPeriod!.Trim() || current.FiscalStartMonth != (input.FiscalStartMonth ?? 1)))
+        {
+            await using var book = await books.OpenAsync(cid, current.DbLocation, ct);
+            if (await book.Periods.AnyAsync(p => p.Status == PeriodStatus.Closed, ct))
+                throw new ApiException(StatusCodes.Status409Conflict, "PERIOD_SETTINGS_LOCKED", "已有關帳月份",
+                    "已經有月份關帳，不能再修改啟用月份或會計年度起始月。如確需修改，請系統管理員先把所有月份反關帳。");
+        }
 
         var company = await db.InWriteTransactionAsync(async () =>
         {

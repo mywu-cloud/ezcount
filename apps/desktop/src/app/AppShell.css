@@ -151,3 +151,12 @@ button.shell-menu-item:focus-visible {
   display: flex;
   gap: var(--space-2);
 }
+
+/* 關帳廣播 (B7) */
+.shell-period-notice {
+  margin-bottom: var(--space-3);
+}
+
+.shell-period-notice .btn-link {
+  margin-left: var(--space-2);
+}

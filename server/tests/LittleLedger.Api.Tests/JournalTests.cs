@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using LittleLedger.Core.Accounting;
 using LittleLedger.Core.Security;
 using LittleLedger.Data.CompanyDb;
 using LittleLedger.Data.SystemDb;
@@ -106,7 +107,7 @@ public class JournalTests : IAsyncLifetime
         var draft = await CreateAsync(body: Entry(debit: 1000m, credit: 900m));
         Assert.Equal("draft", draft.GetProperty("status").GetString());
         Assert.False(draft.GetProperty("isBalanced").GetBoolean());
-        Assert.Equal("1000", draft.GetProperty("totalDebit").GetString());
+        Assert.Equal("1000.00", draft.GetProperty("totalDebit").GetString());
 
         var submit = await ActAsync(draft.GetProperty("id").GetGuid(), "submit");
         Assert.Equal(HttpStatusCode.UnprocessableEntity, submit.StatusCode);
@@ -219,7 +220,7 @@ public class JournalTests : IAsyncLifetime
         put.Headers.TryAddWithoutValidation("If-Match", returned.GetProperty("version").GetInt32().ToString());
         var updated = await _admin.SendAsync(put);
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
-        Assert.Equal("2000", (await updated.ReadJsonAsync()).GetProperty("totalDebit").GetString());
+        Assert.Equal("2000.00", (await updated.ReadJsonAsync()).GetProperty("totalDebit").GetString());
     }
 
     // ---------- posted entries are never deleted ----------

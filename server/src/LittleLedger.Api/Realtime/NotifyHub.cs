@@ -34,7 +34,13 @@ public static class NotifyEvents
     public const string DocumentLocked = "document.locked";
     public const string DocumentUnlocked = "document.unlocked";
     public const string DocumentChanged = "document.changed";
+    public const string PeriodClosing = "period.closing";
+    public const string PeriodClosed = "period.closed";
+    public const string PeriodReopened = "period.reopened";
 }
+
+/// <summary>period.closing／closed／reopened payload; period is YYYY-MM.</summary>
+public sealed record PeriodEvent(string Period, Guid UserId, string DisplayName);
 
 /// <summary>document.locked／unlocked／changed payload.</summary>
 public sealed record DocumentEvent(Guid DocumentId, Guid? UserId, string? DisplayName, DateTimeOffset? LockExpiresAt);
@@ -44,6 +50,8 @@ public sealed class Notifier(IHubContext<NotifyHub> hub, ILogger<Notifier> logge
 {
     public Task TrialUpdatedAsync(Guid companyId, TrialStatus status) =>
         SendAsync(companyId, NotifyEvents.TrialUpdated, TrialStatusDto.From(status));
+
+    public Task PeriodAsync(Guid companyId, string eventName, PeriodEvent payload) => SendAsync(companyId, eventName, payload);
 
     public Task DocumentAsync(Guid companyId, string eventName, DocumentEvent payload) => SendAsync(companyId, eventName, payload);
 

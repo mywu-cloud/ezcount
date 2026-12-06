@@ -1,5 +1,5 @@
 import { formatNtd, isZero, parseAmount, subtract, sum } from "./money";
-import { formatRoc, formatRocMonth, parseDateInput, parseMonthInput } from "./rocDate";
+import { formatRoc, formatRocDateTime, formatRocMonth, parseDateInput, parseMonthInput } from "./rocDate";
 import { isValidTaxId, taxIdError } from "./taxId";
 
 describe("民國日期", () => {
@@ -25,6 +25,8 @@ describe("民國日期", () => {
     expect(parseMonthInput("115/13")).toBeNull();
     expect(parseMonthInput("x")).toBeNull();
     expect(formatRocMonth("2026-01")).toBe("115/01");
+    const local = new Date(2026, 11, 5, 9, 7);
+    expect(formatRocDateTime(local.toISOString())).toBe("115/12/05 09:07");
   });
 });
 
