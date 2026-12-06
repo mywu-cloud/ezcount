@@ -59,9 +59,11 @@ test("只用鍵盤完成一張 3 列傳票並送出", async ({ page }) => {
   await page.keyboard.type("郵電");
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("第 2 列科目")).toHaveValue("6256 郵電費");
+  await expect.poll(() => focused(page)).toBe("memo-1");
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("電話費");
   await page.keyboard.press("Enter");
+  await expect.poll(() => focused(page)).toBe("debit-1");
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("1,234.5");
   await page.keyboard.press("Enter");
