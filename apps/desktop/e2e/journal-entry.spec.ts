@@ -114,7 +114,9 @@ test("存成常用範本並套用", async ({ page }) => {
   await page.getByRole("option", { name: /6252 租金支出/ }).click();
   await page.getByLabel("第 1 列借方").fill("25000");
   await page.getByLabel("第 2 列科目").fill("1111");
+  await expect(page.getByRole("listbox")).toBeVisible();
   await page.keyboard.press("Enter");
+  await expect(page.getByLabel("第 2 列科目")).toHaveValue(/^1111 /);
   await page.getByRole("button", { name: "存為範本" }).click();
   await page.getByLabel("範本名稱").fill("每月房租");
   await page.getByRole("button", { name: "儲存範本" }).click();

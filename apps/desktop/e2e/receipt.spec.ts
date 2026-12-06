@@ -33,11 +33,15 @@ test("收款單過帳後拋轉傳票，整個流程只計 1 筆", async ({ page 
   await page.getByRole("radio", { name: "轉帳傳票" }).check();
   await page.getByLabel("摘要", { exact: true }).fill("11 月貨款");
   await page.getByLabel("第 1 列科目").fill("1141");
+  await expect(page.getByRole("listbox")).toBeVisible();
   await page.keyboard.press("Enter");
+  await expect(page.getByLabel("第 1 列科目")).toHaveValue(/^1141 /);
   await page.getByLabel("第 1 列客戶").selectOption({ label: "大成商行" });
   await page.getByLabel("第 1 列借方").fill("30000");
   await page.getByLabel("第 2 列科目").fill("4111");
+  await expect(page.getByRole("listbox")).toBeVisible();
   await page.keyboard.press("Enter");
+  await expect(page.getByLabel("第 2 列科目")).toHaveValue(/^4111 /);
   await page.getByLabel("第 2 列貸方").fill("30000");
   await page.getByRole("button", { name: "送出審核" }).click();
   await page.getByRole("button", { name: "審核", exact: true }).click();
