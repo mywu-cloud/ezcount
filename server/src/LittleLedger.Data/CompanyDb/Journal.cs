@@ -62,3 +62,26 @@ public sealed class JournalLine
     public decimal Debit { get; set; }
     public decimal Credit { get; set; }
 }
+
+/// <summary>常用分錄範本 (B2). Shared by everyone in the company; only fills the entry form.</summary>
+public sealed class JournalTemplate : Tracked
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = "";
+    public EntryType EntryType { get; set; }
+    public string Memo { get; set; } = "";
+
+    public List<JournalTemplateLine> Lines { get; set; } = [];
+}
+
+public sealed class JournalTemplateLine
+{
+    public Guid Id { get; set; }
+    public Guid TemplateId { get; set; }
+    public short LineNo { get; set; }
+    public Guid AccountId { get; set; }
+    public string? Memo { get; set; }
+    /// <summary>0 when the template leaves the amount to be typed in.</summary>
+    public decimal Debit { get; set; }
+    public decimal Credit { get; set; }
+}

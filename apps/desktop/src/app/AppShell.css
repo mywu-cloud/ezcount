@@ -132,3 +132,22 @@
   align-items: center;
   flex-wrap: wrap;
 }
+
+button.shell-menu-item {
+  width: 100%;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.shell-menu-item:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.shell-quick {
+  display: flex;
+  gap: var(--space-2);
+}

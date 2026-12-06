@@ -131,6 +131,13 @@ docs/                             規格文件
 - 前端金額用 `lib/money.ts`（decimal.js，字串進出）、民國日期 `lib/rocDate.ts`、統編 `lib/taxId.ts`（訊息與 API 相同）。
 - 共用表單元件在 `ui/Form.tsx`（`TextField`、`SelectField`、`Notice`），樣式用 tokens。
 
+## 傳票輸入（B2）
+
+- 畫面在 `features/journal/`：`JournalList`（清單）、`JournalEditor`（輸入與送審、審核、過帳、作廢）、`AccountCombobox`（科目自動完成）；分錄的純函式（合計、Ctrl+B 補平、F3 複製、轉成 API 格式）在 `model.ts`，有單元測試。
+- 鍵盤：可輸入欄位都標 `data-nav`，Enter 依畫面順序跳下一欄（借方有金額就跳過貸方，最後一欄再按 Enter 新增一列）；新增欄位時也要標 `data-nav`，否則 Enter 會略過它。
+- 常用分錄範本：`/companies/{cid}/journal-templates`（GET gl.view；POST、DELETE gl.create），存在帳套庫 `journal_templates`，規則在 `Core.Accounting.JournalTemplateRules`；範本不是傳票，不計試用版筆數、可不平衡、金額可空白。
+- 端到端測試分兩個 Playwright 專案：`setup`（啟用精靈）先跑，其他規格檔沿用它建立的管理員與公司（`admin`／`admin-pass-123`）。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

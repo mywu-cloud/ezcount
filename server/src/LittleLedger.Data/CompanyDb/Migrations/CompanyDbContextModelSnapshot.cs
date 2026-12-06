@@ -284,6 +284,109 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                     b.ToTable("journal_lines", (string)null);
                 });
 
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.JournalTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("EntryType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("entry_type");
+
+                    b.Property<string>("Memo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("memo");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_journal_templates");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_journal_templates_name");
+
+                    b.ToTable("journal_templates", (string)null);
+                });
+
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.JournalTemplateLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account_id");
+
+                    b.Property<decimal>("Credit")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("credit");
+
+                    b.Property<decimal>("Debit")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("debit");
+
+                    b.Property<short>("LineNo")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("line_no");
+
+                    b.Property<string>("Memo")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("memo");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("template_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_journal_template_lines");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_journal_template_lines_account_id");
+
+                    b.HasIndex("TemplateId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_journal_template_lines_template_id_line_no");
+
+                    b.ToTable("journal_template_lines", (string)null);
+                });
+
             modelBuilder.Entity("LittleLedger.Data.CompanyDb.Period", b =>
                 {
                     b.Property<Guid>("Id")
@@ -349,7 +452,29 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                         .HasConstraintName("fk_journal_lines_journal_entries_entry_id");
                 });
 
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.JournalTemplateLine", b =>
+                {
+                    b.HasOne("LittleLedger.Data.CompanyDb.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_journal_template_lines_accounts_account_id");
+
+                    b.HasOne("LittleLedger.Data.CompanyDb.JournalTemplate", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_journal_template_lines_journal_templates_template_id");
+                });
+
             modelBuilder.Entity("LittleLedger.Data.CompanyDb.JournalEntry", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.JournalTemplate", b =>
                 {
                     b.Navigation("Lines");
                 });

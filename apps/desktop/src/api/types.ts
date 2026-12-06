@@ -87,12 +87,46 @@ export interface User {
   version: number;
 }
 
+export type EntryType = "receipt" | "payment" | "transfer" | "opening" | "closing";
+export type EntryStatus = "draft" | "pending" | "posted" | "void";
+
+export interface JournalLineDto {
+  lineNo: number;
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  debit: string;
+  credit: string;
+  memo: string | null;
+  deptId: string | null;
+}
+
 export interface JournalEntry {
   id: string;
   entryNo: string | null;
-  status: "draft" | "pending" | "posted" | "void";
+  entryDate: string;
+  entryType: EntryType;
+  memo: string;
+  status: EntryStatus;
+  totalDebit: string;
+  totalCredit: string;
+  isBalanced: boolean;
+  createdBy: string | null;
+  submittedBy: string | null;
   approvedBy: string | null;
+  postedBy: string | null;
+  voidReason: string | null;
   version: number;
+  lines: JournalLineDto[] | null;
+}
+
+export interface JournalTemplate {
+  id: string;
+  name: string;
+  entryType: EntryType;
+  memo: string;
+  version: number;
+  lines: { lineNo: number; accountId: string; accountCode: string; accountName: string; debit: string; credit: string; memo: string | null }[];
 }
 
 export interface TaxParamPackage {

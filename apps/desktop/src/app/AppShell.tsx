@@ -4,11 +4,18 @@ import type { TrialStatus } from "../api/trial";
 import type { Company, TaxParamPackage } from "../api/types";
 import { useApiHealth } from "../api/useApiHealth";
 import { formatRocMonth } from "../lib/rocDate";
+import { JournalEditor } from "../features/journal/JournalEditor";
+import { JournalList } from "../features/journal/JournalList";
 import { useSession } from "../session/session";
 import { Notice } from "../ui/Form";
 import { PRODUCT_NAME } from "./product";
 import { TrialIndicator } from "./TrialIndicator";
 import "./AppShell.css";
+
+type View =
+  | { kind: "home" }
+  | { kind: "journal" }
+  | { kind: "journal-edit"; id: string | null };
 
 interface Props {
   company: Company;
@@ -25,11 +32,15 @@ export function AppShell({ company, onSignOut }: Props) {
   const [trial, setTrial] = useState<TrialStatus | null>(null);
   const [taxVersion, setTaxVersion] = useState<string | null>(null);
   const [upgradeNote, setUpgradeNote] = useState(false);
+  const [view, setView] = useState<View>({ kind: "home" });
   const accessToken = session?.accessToken ?? "";
 
   useEffect(() => {
     let cancelled = false;
-    call<TrialStatus>(`/companies/${company.id}/trial-status`).then(({ data }) => !cancelled && setTrial(data), () => undefined);
+    call<TrialStatus>(`/companies/${company.id}/trial-status`).then(
+      ({ data }) => !cancelled && setTrial(data),
+      () => undefined,
+    );
     call<TaxParamPackage[]>("/tax-params/packages").then(
       ({ data }) => !cancelled && setTaxVersion(data[0]?.packageId ?? null),
       () => undefined,
@@ -53,7 +64,9 @@ export function AppShell({ company, onSignOut }: Props) {
   }, [company.id, accessToken]);
 
   const today = new Date();
-  const period = formatRocMonth(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`);
+  const period = formatRocMonth(
+    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`,
+  );
 
   return (
     <div className="shell">
@@ -61,29 +74,80 @@ export function AppShell({ company, onSignOut }: Props) {
         <span className="shell-logo">{PRODUCT_NAME}</span>
         <span className="shell-company">{company.shortName}</span>
         <span className="shell-spacer" />
-        {session && <span className="shell-user">{session.user.displayName}</span>}
-        <button type="button" className="btn btn-link" onClick={() => void signOut().then(onSignOut)}>
+        {session && (
+          <span className="shell-user">{session.user.displayName}</span>
+        )}
+        <button
+          type="button"
+          className="btn btn-link"
+          onClick={() => void signOut().then(onSignOut)}
+        >
           登出
         </button>
       </header>
       <nav className="shell-sidebar" aria-label="主選單">
         <ul className="shell-menu">
           <li>
-            <a className="shell-menu-item" aria-current="page" href="#home">
+            <button
+              type="button"
+              className="shell-menu-item"
+              aria-current={view.kind === "home" ? "page" : undefined}
+              onClick={() => setView({ kind: "home" })}
+            >
               首頁
-            </a>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className="shell-menu-item"
+              aria-current={view.kind !== "home" ? "page" : undefined}
+              onClick={() => setView({ kind: "journal" })}
+            >
+              傳票
+            </button>
           </li>
         </ul>
       </nav>
       <main className="shell-main">
-        <h1 className="shell-title">首頁</h1>
-        {trial?.edition === "trial" && trial.limit !== null && (
-          <Notice tone={trial.warning || trial.full ? "warning" : "info"}>
-            試用版可建立 {trial.limit} 筆交易紀錄，已用 {trial.used} 筆
-          </Notice>
+        {view.kind === "journal" && (
+          <JournalList
+            companyId={company.id}
+            onOpen={(id) => setView({ kind: "journal-edit", id })}
+          />
         )}
-        {upgradeNote && <Notice>升級功能將於下一版提供，屆時輸入正式授權即可解除限制，現有資料完整保留。</Notice>}
-        <p className="shell-empty">今天還沒有記錄，收支記帳與傳票功能即將開放。</p>
+        {view.kind === "journal-edit" && (
+          <JournalEditor
+            key={view.id ?? "new"}
+            companyId={company.id}
+            entryId={view.id}
+            onClose={() => setView({ kind: "journal" })}
+          />
+        )}
+        {view.kind === "home" && (
+          <>
+            <h1 className="shell-title">首頁</h1>
+            {trial?.edition === "trial" && trial.limit !== null && (
+              <Notice tone={trial.warning || trial.full ? "warning" : "info"}>
+                試用版可建立 {trial.limit} 筆交易紀錄，已用 {trial.used} 筆
+              </Notice>
+            )}
+            {upgradeNote && (
+              <Notice>
+                升級功能將於下一版提供，屆時輸入正式授權即可解除限制，現有資料完整保留。
+              </Notice>
+            )}
+            <div className="shell-quick">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setView({ kind: "journal-edit", id: null })}
+              >
+                ＋傳票
+              </button>
+            </div>
+          </>
+        )}
       </main>
       <footer className="shell-statusbar">
         <span

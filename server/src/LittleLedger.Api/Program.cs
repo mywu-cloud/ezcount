@@ -69,6 +69,7 @@ app.MapAccountEndpoints();
 app.MapBackupEndpoints();
 app.MapTaxParamEndpoints();
 app.MapJournalEntryEndpoints();
+app.MapJournalTemplateEndpoints();
 app.MapTrialEndpoints();
 app.MapHub<NotifyHub>(NotifyHub.Path);
 

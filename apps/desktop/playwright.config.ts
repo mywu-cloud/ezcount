@@ -27,7 +27,17 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], channel: process.env.PW_CHANNEL || undefined } }],
+  // The setup wizard runs first on the empty data folder; the other specs use the admin and
+  // company it creates (admin／admin-pass-123, one person, so no separation of duties).
+  projects: [
+    { name: "setup", testMatch: /setup-wizard\.spec\.ts/, use: { ...devices["Desktop Chrome"], channel: process.env.PW_CHANNEL || undefined } },
+    {
+      name: "chromium",
+      testIgnore: /setup-wizard\.spec\.ts/,
+      dependencies: ["setup"],
+      use: { ...devices["Desktop Chrome"], channel: process.env.PW_CHANNEL || undefined },
+    },
+  ],
   webServer: [
     {
       command: `dotnet run --project ../../server/src/LittleLedger.Api --no-launch-profile --urls http://127.0.0.1:${apiPort}`,

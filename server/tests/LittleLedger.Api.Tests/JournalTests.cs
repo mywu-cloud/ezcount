@@ -430,4 +430,81 @@ public class JournalTests : IAsyncLifetime
             .Where(a => a.Entity == "journal_entry" && a.EntityId == id.ToString()).OrderBy(a => a.Id).Select(a => a.Action).ToListAsync();
         Assert.Equal(["create", "submit", "approve", "post", "void"], actions);
     }
+
+    // ---------- 常用分錄範本 (B2) ----------
+
+    private object Template(string name = "每月房租", string? rent = "25000.00") => new
+    {
+        name,
+        entryType = "payment",
+        memo = "房租",
+        lines = new object[]
+        {
+            new { accountId = _acct["6252"], debit = rent, memo = "房租" },
+            new { accountId = _acct["1111"] },
+        },
+    };
+
+    [Fact]
+    public async Task Templates_are_saved_listed_and_deleted_without_counting_toward_the_trial()
+    {
+        var created = await _admin.PostOkAsync(C("/journal-templates"), Template());
+        Assert.Equal("每月房租", created.GetProperty("name").GetString());
+        var lines = created.GetProperty("lines");
+        Assert.Equal("6252", lines[0].GetProperty("accountCode").GetString());
+        Assert.Equal("25000.00", lines[0].GetProperty("debit").GetString());
+        Assert.Equal("0.00", lines[1].GetProperty("credit").GetString());
+
+        // A template with no amounts at all is fine.
+        await _admin.PostOkAsync(C("/journal-templates"), Template("固定科目", rent: null));
+
+        var list = await (await _admin.GetAsync(C("/journal-templates"))).ReadJsonAsync();
+        Assert.Equal(["固定科目", "每月房租"], list.EnumerateArray().Select(t => t.GetProperty("name").GetString()));
+
+        var trial = await (await _admin.GetAsync(C("/trial-status"))).ReadJsonAsync();
+        Assert.Equal(0, trial.GetProperty("used").GetInt32());
+
+        var dup = await _admin.PostAsJsonAsync(C("/journal-templates"), Template(), ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.Conflict, dup.StatusCode);
+        Assert.Equal("TEMPLATE_NAME_TAKEN", await CodeOf(dup));
+
+        var id = created.GetProperty("id").GetGuid();
+        var noIfMatch = await _admin.DeleteAsync(C($"/journal-templates/{id}"));
+        Assert.Equal(HttpStatusCode.PreconditionRequired, noIfMatch.StatusCode);
+        var delete = new HttpRequestMessage(HttpMethod.Delete, C($"/journal-templates/{id}"));
+        delete.Headers.TryAddWithoutValidation("If-Match", "\"1\"");
+        Assert.Equal(HttpStatusCode.NoContent, (await _admin.SendAsync(delete)).StatusCode);
+        list = await (await _admin.GetAsync(C("/journal-templates"))).ReadJsonAsync();
+        Assert.Single(list.EnumerateArray());
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SystemDbContext>();
+        var actions = await db.AuditLog.Where(a => a.Entity == "journal_template").OrderBy(a => a.Id).Select(a => a.Action).ToListAsync();
+        Assert.Equal(["create", "create", "delete"], actions);
+    }
+
+    [Fact]
+    public async Task Template_rules_are_checked_on_the_server()
+    {
+        var header = await _admin.PostAsJsonAsync(C("/journal-templates"), new
+        {
+            name = "錯誤", entryType = "transfer",
+            lines = new object[] { new { accountId = _acct["6252"], debit = "1.00", credit = "1.00" } },
+        }, ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, header.StatusCode);
+        Assert.Equal("INVALID_TEMPLATE", await CodeOf(header));
+
+        var noType = await _admin.PostAsJsonAsync(C("/journal-templates"), new { name = "x", lines = Array.Empty<object>() }, ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.BadRequest, noType.StatusCode);
+    }
+
+    [Fact]
+    public async Task Auditors_can_read_templates_but_not_save_them()
+    {
+        await _admin.PostOkAsync(C("/journal-templates"), Template());
+        var auditor = await UserAsync("auditor1", BuiltInRoles.AuditorId);
+        Assert.Equal(HttpStatusCode.OK, (await auditor.GetAsync(C("/journal-templates"))).StatusCode);
+        var save = await auditor.PostAsJsonAsync(C("/journal-templates"), Template("查帳者的範本"), ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.Forbidden, save.StatusCode);
+    }
 }

@@ -10,6 +10,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
     public DbSet<Period> Periods => Set<Period>();
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
+    public DbSet<JournalTemplate> JournalTemplates => Set<JournalTemplate>();
+    public DbSet<JournalTemplateLine> JournalTemplateLines => Set<JournalTemplateLine>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -62,6 +64,25 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             e.Property(x => x.Memo).HasMaxLength(200);
             // SQLite stores decimals as TEXT (no REAL rounding); see docs/00-decisions.md (A3).
             e.HasIndex(x => new { x.EntryId, x.LineNo }).IsUnique();
+            e.HasIndex(x => x.AccountId);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<JournalTemplate>(e =>
+        {
+            e.ToTable("journal_templates");
+            e.Property(x => x.Name).HasMaxLength(JournalTemplateRules.MaxNameLength).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+            e.Property(x => x.Memo).HasMaxLength(200);
+            e.Property(x => x.Version).IsConcurrencyToken();
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<JournalTemplateLine>(e =>
+        {
+            e.ToTable("journal_template_lines");
+            e.Property(x => x.Memo).HasMaxLength(200);
+            e.HasIndex(x => new { x.TemplateId, x.LineNo }).IsUnique();
             e.HasIndex(x => x.AccountId);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
         });
