@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { saveBlob } from "../../lib/download";
 import { ApiError } from "../../api/http";
 import Decimal from "decimal.js";
 import type { BankAccount, FromStatement, PaymentMethod, QuickEntry, QuickEntryKind, QuickEntrySetup } from "../../api/types";
@@ -390,12 +391,7 @@ function RecentList({ entries, base, onChanged, onMessage }: { entries: QuickEnt
   const open = async (q: QuickEntry, attachmentId: string, fileName: string) => {
     try {
       const { data } = await call<Blob>(`${base}/${q.id}/attachments/${attachmentId}`, { asBlob: true });
-      const url = URL.createObjectURL(data);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = fileName;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      saveBlob(data, fileName);
     } catch (err) {
       onMessage({ tone: "danger", text: describe(err) });
     }

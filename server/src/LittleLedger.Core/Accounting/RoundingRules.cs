@@ -29,6 +29,10 @@ public static class RoundingRules
     public static decimal NhiSupplement(decimal amount, decimal rate) => WholeDollars(amount * rate);
 
     /// <summary>True when the amount needs no rounding to be stored as money (at most 2 decimals).</summary>
+    /// <summary>Share of a total in percent, 2 places (報表的百分比欄); null when the total is zero.</summary>
+    public static decimal? Percent(decimal part, decimal whole) =>
+        whole == 0 ? null : decimal.Round(part * 100m / whole, 2, MidpointRounding.AwayFromZero);
+
     public static bool IsMoney(decimal amount) => Money(amount) == amount;
 
     /// <summary>Display form NT$ 12,345 with negatives in parentheses (CLAUDE.md 金額顯示).</summary>

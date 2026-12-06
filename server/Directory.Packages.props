@@ -10,6 +10,9 @@
     <PackageVersion Include="Konscious.Security.Cryptography.Argon2" Version="1.3.1" />
     <!-- Ed25519 signatures (tax-parameter packages, licences): not built into .NET 10. -->
     <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <!-- Reports (02-architecture.md): PDF and Excel output. QuestPDF Community licence, see docs/00-decisions.md. -->
+    <PackageVersion Include="QuestPDF" Version="2026.9.2" />
+    <PackageVersion Include="ClosedXML" Version="0.105.1" />
   </ItemGroup>
   <ItemGroup>
     <!-- Tests -->

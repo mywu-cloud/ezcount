@@ -35,3 +35,17 @@ export function formatNtd(amount: string): string {
   const text = frac === "00" ? grouped : `${grouped}.${frac}`;
   return d.isNegative() && !d.isZero() ? `NT$ (${text})` : `NT$ ${text}`;
 }
+
+/** Report figures (單位：新台幣元): 12,345 or 12,345.50, negatives (12,345); no NT$. */
+export function formatReportAmount(amount: string, cents: boolean): string {
+  const d = new Decimal(amount);
+  const [int, frac] = d.abs().toFixed(cents ? 2 : 0).split(".");
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const text = frac ? `${grouped}.${frac}` : grouped;
+  return d.isNegative() && !d.isZero() ? `(${text})` : text;
+}
+
+/** Whether any amount has cents (then the whole report shows 2 places, as the PDF and Excel do). */
+export function anyCents(amounts: string[]): boolean {
+  return amounts.some((a) => !new Decimal(a).isInteger());
+}

@@ -106,6 +106,7 @@ public class PermissionTests : IAsyncLifetime
         { "POST", "/api/v1/companies/{cid:guid}/withholdings/{id:guid}/void" },
         { "GET", "/api/v1/companies/{cid:guid}/withholdings/summary" },
         { "GET", "/api/v1/companies/{cid:guid}/periods" },
+        { "GET", "/api/v1/companies/{cid:guid}/reports/{name}" },
         { "POST", "/api/v1/companies/{cid:guid}/periods/{ym}/close" },
         { "POST", "/api/v1/companies/{cid:guid}/periods/{ym}/reopen" },
         { "GET", "/api/v1/companies/{cid:guid}/partners" },
@@ -189,6 +190,7 @@ public class PermissionTests : IAsyncLifetime
             .Replace("{aid:guid}", Guid.NewGuid().ToString())
             .Replace("{lid:guid}", Guid.NewGuid().ToString())
             .Replace("{ym}", "2026-11")
+            .Replace("{name}", "trial-balance")
             .Replace("{id:guid}", template.Contains("/roles/") || template.Contains("/backups/") || isLedger ? Guid.NewGuid().ToString() : clerkId.ToString());
         object body = template switch
         {

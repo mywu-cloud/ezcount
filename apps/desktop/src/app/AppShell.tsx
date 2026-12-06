@@ -10,11 +10,13 @@ import { QuickEntryCard } from "../features/quick/QuickEntryCard";
 import { BankAccounts } from "../features/banking/BankAccounts";
 import { WithholdingPage } from "../features/withholding/WithholdingPage";
 import { PeriodsPage } from "../features/periods/PeriodsPage";
+import { ReportsPage } from "../features/reports/ReportsPage";
+import { defaultQuery } from "../features/reports/model";
 import { AgingReport } from "../features/receivables/AgingReport";
 import { CustomerList } from "../features/receivables/CustomerList";
 import { ReceiptEditor } from "../features/receivables/ReceiptEditor";
 import { ReceiptList } from "../features/receivables/ReceiptList";
-import type { FromStatement, PeriodEvent, PeriodEventKind, QuickEntryKind } from "../api/types";
+import type { FromStatement, PeriodEvent, PeriodEventKind, QuickEntryKind, ReportQuery } from "../api/types";
 import { useSession } from "../session/session";
 import { Notice } from "../ui/Form";
 import { PRODUCT_NAME } from "./product";
@@ -25,14 +27,15 @@ type View =
   | { kind: "home" }
   | { kind: "quick"; entryKind: QuickEntryKind; from?: FromStatement }
   | { kind: "journal" }
-  | { kind: "journal-edit"; id: string | null }
+  | { kind: "journal-edit"; id: string | null; back?: View }
   | { kind: "customers" }
   | { kind: "receipts" }
   | { kind: "receipt-edit"; id: string | null; from?: FromStatement }
   | { kind: "aging" }
   | { kind: "bank" }
   | { kind: "withholding" }
-  | { kind: "periods" };
+  | { kind: "periods" }
+  | { kind: "reports"; query: ReportQuery };
 
 const MENU: { label: string; view: View; active: View["kind"][] }[] = [
   { label: "首頁", view: { kind: "home" }, active: ["home"] },
@@ -43,6 +46,7 @@ const MENU: { label: string; view: View; active: View["kind"][] }[] = [
   { label: "應收帳齡", view: { kind: "aging" }, active: ["aging"] },
   { label: "銀行對帳", view: { kind: "bank" }, active: ["bank"] },
   { label: "扣繳與補充保費", view: { kind: "withholding" }, active: ["withholding"] },
+  { label: "報表", view: { kind: "reports", query: defaultQuery() }, active: ["reports"] },
   { label: "月結關帳", view: { kind: "periods" }, active: ["periods"] },
 ];
 
@@ -142,7 +146,7 @@ export function AppShell({ company, onSignOut }: Props) {
               <button
                 type="button"
                 className="shell-menu-item"
-                aria-current={m.active.includes(view.kind) ? "page" : undefined}
+                aria-current={m.active.includes(view.kind === "journal-edit" && view.back ? view.back.kind : view.kind) ? "page" : undefined}
                 onClick={() => setView(m.view)}
               >
                 {m.label}
@@ -202,7 +206,16 @@ export function AppShell({ company, onSignOut }: Props) {
             key={view.id ?? "new"}
             companyId={company.id}
             entryId={view.id}
-            onClose={() => setView({ kind: "journal" })}
+            onClose={() => setView(view.back ?? { kind: "journal" })}
+            closeLabel={view.back?.kind === "reports" ? "回報表" : undefined}
+          />
+        )}
+        {view.kind === "reports" && (
+          <ReportsPage
+            companyId={company.id}
+            query={view.query}
+            onQuery={(query) => setView({ kind: "reports", query })}
+            onOpenEntry={(id) => setView({ kind: "journal-edit", id, back: view })}
           />
         )}
         {view.kind === "home" && (

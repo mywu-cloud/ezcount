@@ -8,6 +8,7 @@ using LittleLedger.Api.Security;
 using LittleLedger.Core.Accounting;
 using LittleLedger.Core.Domain;
 using LittleLedger.Core.Security;
+using LittleLedger.Core.Reports;
 using LittleLedger.Core.Trial;
 using LittleLedger.Data.CompanyDb;
 using LittleLedger.Data.SystemDb;
@@ -91,11 +92,9 @@ public static class ReceiptEndpoints
     /// before it, bucketed by days past the customer's payment terms. Other credits posted to a
     /// receivable account for the customer reduce the balance in the bucket of their own date.
     /// </summary>
-    private static async Task<IResult> AgingAsync(Guid cid, DateOnly? asOf, ClaimsPrincipal principal, SystemDbContext db, CompanyBooks books,
-        TimeProvider clock, CancellationToken ct)
+    /// <summary>Open receivables per customer split into aging buckets (also the B8 應收帳齡 report).</summary>
+    internal static async Task<IReadOnlyList<AgingInputRow>> AgingRowsAsync(Ctx ctx, DateOnly date, CancellationToken ct)
     {
-        var date = asOf ?? DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
-        await using var ctx = await OpenAsync(cid, principal, db, books, forWrite: false, ct);
         var items = await LoadItemsAsync(ctx.Book, null, exceptDocument: null, asOf: date, ct);
         var credits = await LoadOtherCreditsAsync(ctx.Book, date, ct);
         var partners = await ctx.Book.Partners.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
@@ -109,18 +108,27 @@ public static class ReceiptEndpoints
         }
         foreach (var i in items.Where(i => i.Open != 0)) Add(i.PartnerId, i.EntryDate, i.Open);
         foreach (var (partner, creditDate, amount) in credits) Add(partner, creditDate, -amount);
+        return rows.Select(r =>
+        {
+            var p = partners.GetValueOrDefault(r.Key);
+            return new AgingInputRow(r.Key, p?.Name ?? "（已刪除的對象）", p?.PaymentTermsDays ?? 0, r.Value);
+        }).ToList();
+    }
 
-        AgingRowDto Row(Guid id, string name, int terms, decimal[] b) =>
+    private static async Task<IResult> AgingAsync(Guid cid, DateOnly? asOf, ClaimsPrincipal principal, SystemDbContext db, CompanyBooks books,
+        TimeProvider clock, CancellationToken ct)
+    {
+        var date = asOf ?? DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        await using var ctx = await OpenAsync(cid, principal, db, books, forWrite: false, ct);
+        var rows = await AgingRowsAsync(ctx, date, ct);
+
+        AgingRowDto Row(Guid id, string name, int terms, IReadOnlyList<decimal> b) =>
             new(id, name, terms, Money(b[0]), Money(b[1]), Money(b[2]), Money(b[3]), Money(b[4]), Money(b.Sum()));
-        var list = rows.Where(r => r.Value.Sum() != 0)
-            .Select(r =>
-            {
-                var p = partners.GetValueOrDefault(r.Key);
-                return Row(r.Key, p?.Name ?? "（已刪除的對象）", p?.PaymentTermsDays ?? 0, r.Value);
-            })
+        var list = rows.Where(r => r.Buckets.Sum() != 0)
+            .Select(r => Row(r.PartnerId, r.PartnerName, r.PaymentTermsDays, r.Buckets))
             .OrderByDescending(r => r.Total).ThenBy(r => r.PartnerName).ToList();
         var totals = new decimal[5];
-        foreach (var b in rows.Values) for (var k = 0; k < 5; k++) totals[k] += b[k];
+        foreach (var r in rows) for (var k = 0; k < 5; k++) totals[k] += r.Buckets[k];
         return Results.Ok(new AgingDto(date, list, Row(Guid.Empty, "合計", 0, totals)));
     }
 

@@ -5,6 +5,7 @@ using LittleLedger.Api.Features.Backups;
 using LittleLedger.Api.Features.Banking;
 using LittleLedger.Api.Features.Withholdings;
 using LittleLedger.Api.Features.Periods;
+using LittleLedger.Api.Features.Reports;
 using LittleLedger.Api.Features.Journal;
 using LittleLedger.Api.Features.QuickEntries;
 using LittleLedger.Api.Features.Partners;
@@ -25,6 +26,11 @@ using LittleLedger.Api.Security;
 using LittleLedger.Api.Sidecar;
 using LittleLedger.Data;
 using LittleLedger.Data.SystemDb;
+
+// QuestPDF Community licence (free under US$1M annual revenue); see docs/00-decisions.md.
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+// Reports use the operating system's Traditional Chinese font (ReportPdf.Fonts); QuestPDF 2026.9 turned this off by default.
+QuestPDF.Settings.UseSystemFonts = true;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddSidecar(args);
@@ -82,6 +88,7 @@ app.MapReceiptEndpoints();
 app.MapBankEndpoints();
 app.MapWithholdingEndpoints();
 app.MapPeriodEndpoints();
+app.MapReportEndpoints();
 app.MapTrialEndpoints();
 app.MapHub<NotifyHub>(NotifyHub.Path);
 

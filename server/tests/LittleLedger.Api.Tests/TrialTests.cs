@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LittleLedger.Api.Tests;
 
-/// <summary>01-product-and-trial.md 試用版的驗收條件 1–3 and 5–7 (4 needs quick entries, B3).</summary>
+/// <summary>01-product-and-trial.md 試用版的驗收條件 1–3 and 5–7 (4 is in QuickEntryTests; 7's print and export use the B8 reports).</summary>
 public class TrialTests : IAsyncLifetime
 {
     private readonly ApiFactory _factory = new();
@@ -223,8 +223,13 @@ public class TrialTests : IAsyncLifetime
         await _admin.PutAsJsonAsync(C("/backup-settings"), new { password = "backup-pass-1" }, ApiFactory.Json);
         var backup = await _admin.PostOkAsync(C("/backups"), new { });
         Assert.Equal(HttpStatusCode.Created, (await _admin.PostAsJsonAsync(C($"/backups/{backup.GetProperty("id").GetGuid()}/restore-sandbox"), new { }, ApiFactory.Json)).StatusCode);
-        // 稽核日誌與法規參數（列印、匯出在 B8 加入後補測）
+        // 稽核日誌
         Assert.Equal(HttpStatusCode.OK, (await _admin.GetAsync("/api/v1/audit-log")).StatusCode);
+        // 報表查詢、列印（PDF）、匯出（Excel）
+        Assert.Equal(HttpStatusCode.OK, (await _admin.GetAsync(C("/reports/trial-balance"))).StatusCode);
+        var pdf = await _admin.GetAsync(C("/reports/trial-balance?format=pdf"));
+        Assert.Equal((HttpStatusCode.OK, "application/pdf"), (pdf.StatusCode, pdf.Content.Headers.ContentType?.MediaType));
+        Assert.Equal(HttpStatusCode.OK, (await _admin.GetAsync(C("/reports/balance-sheet?format=xlsx"))).StatusCode);
     }
 
     // 8 (partly): a licensed edition is not limited and keeps the existing records.

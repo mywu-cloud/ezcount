@@ -43,6 +43,8 @@ interface Props {
   companyId: string;
   entryId: string | null;
   onClose(): void;
+  /** Text of the close button; defaults to 回傳票清單. */
+  closeLabel?: string;
 }
 
 type Message = {
@@ -64,7 +66,7 @@ const describe = (err: unknown) =>
  * 傳票輸入 (05-ui-spec.md): Enter 下一欄、F3 複製上一列、Ctrl+B 補平差額、Ctrl+N 新增分錄、
  * Ctrl+S 儲存; the difference bar must read zero before the entry can be submitted.
  */
-export function JournalEditor({ companyId, entryId, onClose }: Props) {
+export function JournalEditor({ companyId, entryId, onClose, closeLabel = "回傳票清單" }: Props) {
   const { call } = useSession();
   const base = `/companies/${companyId}/journal-entries`;
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -402,7 +404,7 @@ export function JournalEditor({ companyId, entryId, onClose }: Props) {
         )}
         <span className="shell-spacer" />
         <button type="button" className="btn btn-secondary" onClick={onClose}>
-          回傳票清單
+          {closeLabel}
         </button>
       </div>
 

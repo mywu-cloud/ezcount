@@ -398,3 +398,62 @@ export interface PeriodEvent {
 }
 
 export type PeriodEventKind = "closing" | "closed" | "reopened";
+
+// ---------- 報表 (B8) ----------
+
+export type ReportName =
+  | "trial-balance"
+  | "balance-sheet"
+  | "income-statement"
+  | "general-ledger"
+  | "subsidiary-ledger"
+  | "ar-aging";
+
+export type CompareMode = "none" | "previous_period" | "previous_year";
+
+export interface ReportColumn {
+  key: string;
+  header: string;
+  kind: "text" | "amount" | "percent";
+}
+
+export interface ReportCell {
+  text?: string | null;
+  /** Decimal string, 2 places. */
+  amount?: string | null;
+}
+
+export interface ReportRow {
+  cells: ReportCell[];
+  style: "normal" | "section" | "subtotal" | "total";
+  level: number;
+  accountId?: string | null;
+  entryId?: string | null;
+  partnerId?: string | null;
+  drillFrom?: string | null;
+  drillTo?: string | null;
+}
+
+export interface ReportDocument {
+  name: string;
+  title: string;
+  companyName: string;
+  periodText: string;
+  from: string;
+  to: string;
+  columns: ReportColumn[];
+  rows: ReportRow[];
+  balanced?: boolean | null;
+  landscape: boolean;
+}
+
+/** What the 報表中心 asks for; kept by the shell so drilling into a 傳票 and back keeps it. */
+export interface ReportQuery {
+  name: ReportName;
+  from: string;
+  to: string;
+  compare: CompareMode;
+  includeZero: boolean;
+  accountId: string | null;
+  partnerId: string | null;
+}
