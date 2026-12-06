@@ -134,3 +134,46 @@ export interface TaxParamPackage {
   issuedAt: string;
   description: string;
 }
+
+export type QuickEntryKind = "income" | "expense" | "transfer";
+export type PaymentMethod = "cash" | "bank" | "credit_card";
+
+export interface MappedAccount {
+  accountId: string | null;
+  accountName: string;
+  accountCode: string | null;
+}
+
+export interface QuickEntrySetup {
+  categories: { code: string; kind: QuickEntryKind; label: string; account: MappedAccount }[];
+  paymentMethods: { method: PaymentMethod; label: string; paying: MappedAccount; receiving: MappedAccount }[];
+}
+
+export interface Attachment {
+  id: string;
+  fileName: string;
+  mime: string;
+  size: number;
+  uploadedAt: string;
+}
+
+export interface QuickEntry {
+  id: string;
+  docNo: string;
+  date: string;
+  kind: QuickEntryKind;
+  categoryCode: string | null;
+  categoryLabel: string | null;
+  paymentMethod: PaymentMethod;
+  toPaymentMethod: PaymentMethod | null;
+  amount: string;
+  counterpartyName: string | null;
+  note: string | null;
+  invoiceNo: string | null;
+  status: EntryStatus;
+  entryId: string | null;
+  entryNo: string | null;
+  version: number;
+  lines: { side: "debit" | "credit"; accountId: string; accountCode: string; accountName: string; amount: string }[];
+  attachments: Attachment[];
+}

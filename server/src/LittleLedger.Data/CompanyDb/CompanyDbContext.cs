@@ -11,6 +11,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<JournalTemplate> JournalTemplates => Set<JournalTemplate>();
+    public DbSet<Document> Documents => Set<Document>();
+    public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<JournalTemplateLine> JournalTemplateLines => Set<JournalTemplateLine>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -21,6 +23,9 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
         builder.Properties<EntryType>().HaveConversion<ModelConventions.SnakeEnumConverter<EntryType>>().HaveMaxLength(20);
         builder.Properties<EntryStatus>().HaveConversion<ModelConventions.SnakeEnumConverter<EntryStatus>>().HaveMaxLength(20);
         builder.Properties<PeriodStatus>().HaveConversion<ModelConventions.SnakeEnumConverter<PeriodStatus>>().HaveMaxLength(10);
+        builder.Properties<DocumentType>().HaveConversion<ModelConventions.SnakeEnumConverter<DocumentType>>().HaveMaxLength(20);
+        builder.Properties<QuickEntryKind>().HaveConversion<ModelConventions.SnakeEnumConverter<QuickEntryKind>>().HaveMaxLength(10);
+        builder.Properties<PaymentMethod>().HaveConversion<ModelConventions.SnakeEnumConverter<PaymentMethod>>().HaveMaxLength(20);
     }
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -85,6 +90,31 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             e.HasIndex(x => new { x.TemplateId, x.LineNo }).IsUnique();
             e.HasIndex(x => x.AccountId);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Document>(e =>
+        {
+            e.ToTable("documents");
+            e.Property(x => x.DocNo).HasMaxLength(20).IsRequired();
+            e.HasIndex(x => x.DocNo).IsUnique();
+            e.HasIndex(x => x.DocDate);
+            e.HasIndex(x => x.EntryId);
+            e.Property(x => x.CategoryCode).HasMaxLength(30);
+            e.Property(x => x.CounterpartyName).HasMaxLength(QuickEntryRules.MaxCounterpartyLength);
+            e.Property(x => x.Note).HasMaxLength(QuickEntryRules.MaxNoteLength);
+            e.Property(x => x.InvoiceNo).HasMaxLength(10);
+            e.Property(x => x.Version).IsConcurrencyToken();
+            e.HasOne<JournalEntry>().WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Attachment>(e =>
+        {
+            e.ToTable("attachments");
+            e.Property(x => x.Entity).HasMaxLength(30).IsRequired();
+            e.Property(x => x.FileName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Mime).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Sha256).HasMaxLength(64).IsRequired();
+            e.HasIndex(x => new { x.Entity, x.EntityId });
         });
 
         ModelConventions.ApplySnakeCaseNames(b);

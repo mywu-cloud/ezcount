@@ -28,6 +28,10 @@ export interface RequestOptions {
   body?: unknown;
   token?: string | null;
   ifMatch?: string | null;
+  /** Multipart upload instead of a JSON body. */
+  form?: FormData;
+  /** Return the body as a Blob (file downloads). */
+  asBlob?: boolean;
 }
 
 /** Network failure while the local API is unreachable. */
@@ -41,15 +45,16 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   let response: Response;
   try {
     response = await apiFetch(`/api/v1${path}`, {
-      method: options.method ?? (options.body === undefined ? "GET" : "POST"),
+      method: options.method ?? (options.body === undefined && !options.form ? "GET" : "POST"),
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     });
   } catch {
     throw OFFLINE_ERROR;
   }
 
   if (!response.ok) throw await toError(response);
+  if (options.asBlob) return { data: (await response.blob()) as T, etag: response.headers.get("ETag") };
   const text = await response.text();
   return { data: (text ? JSON.parse(text) : undefined) as T, etag: response.headers.get("ETag") };
 }

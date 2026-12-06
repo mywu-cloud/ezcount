@@ -89,6 +89,14 @@ public class PermissionTests : IAsyncLifetime
         { "GET", "/api/v1/companies/{cid:guid}/journal-templates" },
         { "POST", "/api/v1/companies/{cid:guid}/journal-templates" },
         { "DELETE", "/api/v1/companies/{cid:guid}/journal-templates/{id:guid}" },
+        { "GET", "/api/v1/companies/{cid:guid}/quick-entries/setup" },
+        { "GET", "/api/v1/companies/{cid:guid}/quick-entries" },
+        { "GET", "/api/v1/companies/{cid:guid}/quick-entries/{id:guid}" },
+        { "POST", "/api/v1/companies/{cid:guid}/quick-entries" },
+        { "DELETE", "/api/v1/companies/{cid:guid}/quick-entries/{id:guid}" },
+        { "POST", "/api/v1/companies/{cid:guid}/quick-entries/{id:guid}/void" },
+        { "POST", "/api/v1/companies/{cid:guid}/quick-entries/{id:guid}/attachments" },
+        { "GET", "/api/v1/companies/{cid:guid}/quick-entries/{id:guid}/attachments/{aid:guid}" },
         { "GET", "/api/v1/companies/{cid:guid}/accounts" },
         { "POST", "/api/v1/companies/{cid:guid}/accounts" },
         { "PUT", "/api/v1/companies/{cid:guid}/accounts/{id:guid}" },
@@ -129,11 +137,12 @@ public class PermissionTests : IAsyncLifetime
     public async Task Users_without_the_permission_get_403(string method, string template)
     {
         var requirement = ApiEndpoints().Single(e => Key(e) == $"{method} {template}").Metadata.GetMetadata<PermissionRequirement>()!;
-        // 會計人員 lacks system permissions; 業務／門市 lacks general-ledger permissions.
-        var isLedger = requirement.Module == Modules.GeneralLedger;
+        // 會計人員 lacks system permissions; 業務／門市 lacks general-ledger and cashbook permissions.
+        var isLedger = requirement.Module is Modules.GeneralLedger or Modules.Cashbook;
         var (clerkId, clerk) = await SignedInUserAsync("clerk", isLedger ? BuiltInRoles.SalesId : BuiltInRoles.AccountantId);
         var url = template
             .Replace("{cid:guid}", _factory.CompanyId.ToString())
+            .Replace("{aid:guid}", Guid.NewGuid().ToString())
             .Replace("{id:guid}", template.Contains("/roles/") || template.Contains("/backups/") || isLedger ? Guid.NewGuid().ToString() : clerkId.ToString());
         object body = template switch
         {

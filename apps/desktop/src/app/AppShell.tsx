@@ -6,6 +6,8 @@ import { useApiHealth } from "../api/useApiHealth";
 import { formatRocMonth } from "../lib/rocDate";
 import { JournalEditor } from "../features/journal/JournalEditor";
 import { JournalList } from "../features/journal/JournalList";
+import { QuickEntryCard } from "../features/quick/QuickEntryCard";
+import type { QuickEntryKind } from "../api/types";
 import { useSession } from "../session/session";
 import { Notice } from "../ui/Form";
 import { PRODUCT_NAME } from "./product";
@@ -14,6 +16,7 @@ import "./AppShell.css";
 
 type View =
   | { kind: "home" }
+  | { kind: "quick"; entryKind: QuickEntryKind }
   | { kind: "journal" }
   | { kind: "journal-edit"; id: string | null };
 
@@ -101,7 +104,17 @@ export function AppShell({ company, onSignOut }: Props) {
             <button
               type="button"
               className="shell-menu-item"
-              aria-current={view.kind !== "home" ? "page" : undefined}
+              aria-current={view.kind === "quick" ? "page" : undefined}
+              onClick={() => setView({ kind: "quick", entryKind: "expense" })}
+            >
+              收支記帳
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className="shell-menu-item"
+              aria-current={view.kind === "journal" || view.kind === "journal-edit" ? "page" : undefined}
               onClick={() => setView({ kind: "journal" })}
             >
               傳票
@@ -110,6 +123,9 @@ export function AppShell({ company, onSignOut }: Props) {
         </ul>
       </nav>
       <main className="shell-main">
+        {view.kind === "quick" && (
+          <QuickEntryCard key={view.entryKind} companyId={company.id} initialKind={view.entryKind} />
+        )}
         {view.kind === "journal" && (
           <JournalList
             companyId={company.id}
@@ -141,6 +157,20 @@ export function AppShell({ company, onSignOut }: Props) {
               <button
                 type="button"
                 className="btn btn-primary"
+                onClick={() => setView({ kind: "quick", entryKind: "income" })}
+              >
+                ＋收入
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setView({ kind: "quick", entryKind: "expense" })}
+              >
+                ＋支出
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
                 onClick={() => setView({ kind: "journal-edit", id: null })}
               >
                 ＋傳票

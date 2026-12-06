@@ -138,6 +138,15 @@ docs/                             規格文件
 - 常用分錄範本：`/companies/{cid}/journal-templates`（GET gl.view；POST、DELETE gl.create），存在帳套庫 `journal_templates`，規則在 `Core.Accounting.JournalTemplateRules`；範本不是傳票，不計試用版筆數、可不平衡、金額可空白。
 - 端到端測試分兩個 Playwright 專案：`setup`（啟用精靈）先跑，其他規格檔沿用它建立的管理員與公司（`admin`／`admin-pass-123`）。
 
+## 簡易記帳（B3）
+
+- 端點 `/companies/{cid}/quick-entries`（cashbook 模組）：`GET /setup`（類別與付款方式對應到的科目）、`GET`、`POST`、`DELETE /{id}`（尚未過帳才能刪，釋放試用名額）、`POST /{id}/void`（另需 gl.post）、`POST /{id}/attachments`（multipart 欄位 `file`）、`GET /{id}/attachments/{aid}`。
+- 類別、付款方式與分錄規則在 `Core.Accounting.QuickEntryRules`（06-taiwan-compliance 對照表），依「啟用中明細科目的名稱」找科目；找不到回 422 `QUICK_ENTRY_ACCOUNT_MISSING`。
+- 一張卡片＝一筆 `documents`（`doc_type = quick_entry`，單號 `Q`＋年月＋4 碼，計試用版 1 筆）＋一張傳票（`source_type = document`，不計筆數）。建立者可自行審核（有 gl.approve、gl.post，未開職能分離且在審核上限內）就直接過帳，否則送審等待審核。
+- 單據狀態跟著傳票：在「傳票」審核、過帳、作廢時同步更新單據（`JournalEntryEndpoints.ActAsync`）；單據產生的傳票不能退回草稿（409 `ENTRY_FROM_DOCUMENT`）。新增其他會計入帳的單據時沿用 `source_type`／`source_id` 與這個同步。
+- 附件存在帳套庫 `attachments.content`（加密、跟著備份），每檔 10 MB、每筆 5 個，只收 JPEG／PNG／WebP／HEIC／PDF。上傳端點自行讀取表單，不綁 `IFormFile`，讓權限檢查先於表單解析。
+- 前端 `features/quick/`：`QuickEntryCard`（卡片、數字鍵盤、分錄預覽、最近記錄）與 `model.ts`（預覽與鍵盤的純函式）。`request` 支援 `form`（multipart）與 `asBlob`（下載）。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

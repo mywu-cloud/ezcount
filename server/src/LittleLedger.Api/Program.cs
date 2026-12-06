@@ -3,6 +3,7 @@ using LittleLedger.Api.Features.Accounts;
 using LittleLedger.Api.Features.Audit;
 using LittleLedger.Api.Features.Backups;
 using LittleLedger.Api.Features.Journal;
+using LittleLedger.Api.Features.QuickEntries;
 using LittleLedger.Api.Features.Trial;
 using LittleLedger.Api.Realtime;
 using LittleLedger.Api.Features.TaxParams;
@@ -70,6 +71,7 @@ app.MapBackupEndpoints();
 app.MapTaxParamEndpoints();
 app.MapJournalEntryEndpoints();
 app.MapJournalTemplateEndpoints();
+app.MapQuickEntryEndpoints();
 app.MapTrialEndpoints();
 app.MapHub<NotifyHub>(NotifyHub.Path);
 

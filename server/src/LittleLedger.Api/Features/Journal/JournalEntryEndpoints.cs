@@ -44,7 +44,7 @@ public static class JournalEntryEndpoints
     // ---------- context ----------
 
     /// <summary>Everything a request needs: the company, the open book and the caller's data scope.</summary>
-    private sealed class Ctx(Company company, CompanyDbContext book, UserCompanyRole role, Guid userId) : IAsyncDisposable
+    internal sealed class Ctx(Company company, CompanyDbContext book, UserCompanyRole role, Guid userId) : IAsyncDisposable
     {
         public Company Company { get; } = company;
         public CompanyDbContext Book { get; } = book;
@@ -55,7 +55,7 @@ public static class JournalEntryEndpoints
         public ValueTask DisposeAsync() => Book.DisposeAsync();
     }
 
-    private static async Task<Ctx> OpenAsync(Guid cid, ClaimsPrincipal principal, SystemDbContext db, CompanyBooks books, bool forWrite, CancellationToken ct)
+    internal static async Task<Ctx> OpenAsync(Guid cid, ClaimsPrincipal principal, SystemDbContext db, CompanyBooks books, bool forWrite, CancellationToken ct)
     {
         var company = forWrite
             ? await CompanyGuard.EnsureWritableAsync(db, cid, ct)
@@ -84,7 +84,7 @@ public static class JournalEntryEndpoints
         }
     }
 
-    private static async Task EnsurePeriodOpenAsync(Ctx ctx, DateOnly date, CancellationToken ct)
+    internal static async Task EnsurePeriodOpenAsync(Ctx ctx, DateOnly date, CancellationToken ct)
     {
         var closed = await ctx.Book.Periods.AsNoTracking().Where(p => p.Status == PeriodStatus.Closed)
             .Select(p => new { p.Year, p.Month }).ToListAsync(ct);
@@ -127,7 +127,7 @@ public static class JournalEntryEndpoints
         return (input.EntryDate!.Value, input.EntryType.Value, Validator.Clean(input.Memo) ?? "", lines);
     }
 
-    private static async Task ValidateLinesAsync(Ctx ctx, IReadOnlyList<JournalLineInput> lines, CancellationToken ct)
+    internal static async Task ValidateLinesAsync(Ctx ctx, IReadOnlyList<JournalLineInput> lines, CancellationToken ct)
     {
         var accounts = await AccountsForAsync(ctx, lines.Select(l => l.AccountId), ct);
         JournalEngine.ValidateLines(lines, accounts.ToDictionary(a => a.Key, a => (IAccountInfo)a.Value));
@@ -295,6 +295,7 @@ public static class JournalEntryEndpoints
         TimeProvider clock, HttpResponse response, CancellationToken ct) =>
         ActAsync(cid, id, principal, db, books, audit, clock, response, "return", ct, (ctx, e, now) =>
         {
+            EnsureNotFromDocument(e);
             e.Status = JournalEngine.Transition(e.Status, EntryAction.Return, e.ApprovedBy is not null);
             e.SubmittedBy = null;
             e.SubmittedAt = null;
@@ -326,13 +327,30 @@ public static class JournalEntryEndpoints
             JournalEngine.EnsureBalanced(e.Lines.Select(JournalEntryDto.ToInput).ToList());
             // Accounts may have been deactivated since the draft was saved.
             await ValidateLinesAsync(ctx, e.Lines.Select(JournalEntryDto.ToInput).ToList(), ct);
-            var prefix = JournalEngine.EntryNumberPrefix(e.EntryDate);
-            var last = await ctx.Book.JournalEntries.Where(x => x.EntryNo != null && x.EntryNo.StartsWith(prefix))
-                .MaxAsync(x => x.EntryNo, ct);
-            e.EntryNo = JournalEngine.NextEntryNumber(e.EntryDate, last);
-            e.PostedBy = ctx.UserId;
-            e.PostedAt = now;
+            await AssignNumberAsync(ctx, e, now, ct);
         });
+
+    /// <summary>Takes the next entry number of the month and marks the entry as posted by the caller.</summary>
+    internal static async Task AssignNumberAsync(Ctx ctx, JournalEntry e, DateTimeOffset now, CancellationToken ct)
+    {
+        var prefix = JournalEngine.EntryNumberPrefix(e.EntryDate);
+        var last = await ctx.Book.JournalEntries.Where(x => x.EntryNo != null && x.EntryNo.StartsWith(prefix))
+            .MaxAsync(x => x.EntryNo, ct);
+        e.EntryNo = JournalEngine.NextEntryNumber(e.EntryDate, last);
+        e.PostedBy = ctx.UserId;
+        e.PostedAt = now;
+    }
+
+    /// <summary>
+    /// Entries generated from a document (簡易記帳) are changed through the document: returning
+    /// one to draft would let its lines drift from the document.
+    /// </summary>
+    private static void EnsureNotFromDocument(JournalEntry e)
+    {
+        if (e.SourceType is not null)
+            throw new ApiException(StatusCodes.Status409Conflict, "ENTRY_FROM_DOCUMENT", "這張傳票由單據產生",
+                "這張傳票由簡易記帳產生，不能退回修改。金額或科目有誤時，請到「收支記帳」刪除（尚未過帳）或作廢（已過帳）那筆記錄後重新記一筆。");
+    }
 
     /// <summary>Posted entries are never deleted (CLAUDE.md rule 4): voiding keeps the row and its number.</summary>
     private static async Task<IResult> VoidAsync(Guid cid, Guid id, VoidInput input, ClaimsPrincipal principal, SystemDbContext db, CompanyBooks books,
@@ -364,6 +382,18 @@ public static class JournalEntryEndpoints
             var now = clock.GetUtcNow();
             await apply(ctx, e, now);
             Touch(e, ctx, clock);
+            // A document's status follows the entry it generated (approve, post or void from 傳票).
+            if (e.SourceType is not null)
+            {
+                var doc = await ctx.Book.Documents.FirstOrDefaultAsync(d => d.EntryId == e.Id, ct);
+                if (doc is not null && doc.Status != e.Status)
+                {
+                    doc.Status = e.Status;
+                    doc.Version++;
+                    doc.UpdatedAt = now;
+                    doc.UpdatedBy = ctx.UserId;
+                }
+            }
             await ctx.Book.SaveChangesAsync(ct);
             await audit.AppendAsync(action, "journal_entry", id.ToString(), before,
                 new { e.Status, e.EntryNo, e.ApprovedBy, e.VoidReason, e.Version }, companyId: cid, userId: ctx.UserId, ct: ct);
@@ -372,7 +402,7 @@ public static class JournalEntryEndpoints
         return Ok(response, await DtoAsync(ctx, entry, ct));
     }
 
-    private static async Task NotifyTrialAsync(Ctx ctx, Edition edition, Notifier notifier, CancellationToken ct) =>
+    internal static async Task NotifyTrialAsync(Ctx ctx, Edition edition, Notifier notifier, CancellationToken ct) =>
         await notifier.TrialUpdatedAsync(ctx.Company.Id, TrialGuard.Status(edition, await TrialCounter.CountAsync(ctx.Book, ct)));
 
     private static void Touch(JournalEntry e, Ctx ctx, TimeProvider clock)
