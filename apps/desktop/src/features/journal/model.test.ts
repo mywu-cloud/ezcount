@@ -18,6 +18,12 @@ describe("傳票分錄", () => {
     expect(fillDifference(balanced, 1)).toBe(balanced);
   });
 
+  it("keeps the customer of 應收帳款 lines", () => {
+    const payload = toPayload([newLine({ accountId: "ar", debit: "500", partnerId: "c1" }), L("sales", "", "500")]);
+    expect(payload).toMatchObject({ lines: [{ partnerId: "c1" }, { partnerId: null }] });
+    expect(fromDto([{ accountId: "ar", memo: null, debit: "500.00", credit: "0.00", partnerId: "c1" }])[0].partnerId).toBe("c1");
+  });
+
   it("F3 copies the row above", () => {
     const lines = [L("rent", "100", "", "房租"), L("")];
     expect(copyPrevious(lines, 1)[1]).toMatchObject({ accountId: "rent", debit: "100", memo: "房租" });
@@ -27,8 +33,8 @@ describe("傳票分錄", () => {
   it("builds the payload or explains the first problem", () => {
     expect(toPayload([L("a", "1,000"), newLine(), L("b", "", "1000", " 付現 ")])).toEqual({
       lines: [
-        { accountId: "a", memo: null, debit: "1000.00", credit: "0.00" },
-        { accountId: "b", memo: "付現", debit: "0.00", credit: "1000.00" },
+        { accountId: "a", memo: null, debit: "1000.00", credit: "0.00", partnerId: null },
+        { accountId: "b", memo: "付現", debit: "0.00", credit: "1000.00", partnerId: null },
       ],
     });
     expect(toPayload([L("a", "1")])).toEqual({ error: expect.stringContaining("至少要有 2 列") });

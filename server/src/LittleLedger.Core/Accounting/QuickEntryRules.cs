@@ -116,21 +116,9 @@ public static partial class QuickEntryRules
     }
 
     /// <summary>Document numbers: Q + YYYYMM + 4 digits by document date, e.g. Q2026120001.</summary>
-    public static string NextDocNumber(DateOnly date, string? lastInMonth)
-    {
-        var prefix = DocNumberPrefix(date);
-        var seq = 0;
-        if (lastInMonth is not null)
-        {
-            if (!lastInMonth.StartsWith(prefix, StringComparison.Ordinal) || lastInMonth.Length != prefix.Length + 4 ||
-                !int.TryParse(lastInMonth.AsSpan(prefix.Length), out seq))
-                throw new ArgumentException($"'{lastInMonth}' is not a quick-entry number of {prefix}.", nameof(lastInMonth));
-        }
-        if (seq >= 9999) throw new AccountingRuleException("DOC_NUMBER_EXHAUSTED", "本月單號已用完", "這個月的簡易記帳已超過 9999 筆，請聯絡客服。", RuleViolationKind.Conflict);
-        return $"{prefix}{seq + 1:0000}";
-    }
+    public static string NextDocNumber(DateOnly date, string? lastInMonth) => DocumentNumbers.Next('Q', date, lastInMonth);
 
-    public static string DocNumberPrefix(DateOnly date) => $"Q{date.Year:0000}{date.Month:00}";
+    public static string DocNumberPrefix(DateOnly date) => DocumentNumbers.Prefix('Q', date);
 
     /// <summary>Entry memo: 類別（對象）備註, trimmed to the memo limit.</summary>
     public static string EntryMemo(QuickEntryKind kind, string? categoryCode, PaymentMethod method, PaymentMethod? toMethod, string? counterparty, string? note)

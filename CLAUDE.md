@@ -147,6 +147,15 @@ docs/                             規格文件
 - 附件存在帳套庫 `attachments.content`（加密、跟著備份），每檔 10 MB、每筆 5 個，只收 JPEG／PNG／WebP／HEIC／PDF。上傳端點自行讀取表單，不綁 `IFormFile`，讓權限檢查先於表單解析。
 - 前端 `features/quick/`：`QuickEntryCard`（卡片、數字鍵盤、分錄預覽、最近記錄）與 `model.ts`（預覽與鍵盤的純函式）。`request` 支援 `form`（multipart）與 `asBlob`（下載）。
 
+## 應收與收款（B4）
+
+- 往來對象 `/companies/{cid}/partners`（GET sales.view；POST、PUT sales.update），不刪除只停用，不計試用版。統編檢查與訊息同公司資料。
+- 應收帳款來自總帳：已過帳、借記「應收帳款」類科目（`ReceivableRules.IsReceivableAccount`：借方科目且名稱以「應收帳款」開頭）並帶 `partner_id` 的分錄列。`GET /receivables?partnerId&exceptReceipt` 列出未收，`GET /receivables/aging?asOf` 是帳齡（入帳日＋客戶收款天數後逾期天數分組）。傳票分錄的 `partnerId` 由 API 檢查存在且啟用。
+- 收款單 `/companies/{cid}/receipts`（sales 模組）：`documents.doc_type = receipt`、單號 `R`＋年月＋4 碼（`Core.Accounting.DocumentNumbers`），沖帳明細在 `document_allocations`（對應分錄列）。流程同傳票（submit／return／approve／post／void），過帳時拋轉一張已過帳的收入傳票（借 現金／銀行存款、貸 應收帳款，都帶客戶），只有收款單計 1 筆。
+- 未作廢的收款單（含草稿）都會佔用應收帳款的未收金額，避免兩張草稿重複沖同一筆；送審、過帳時再檢查一次。
+- 單據編輯鎖：`POST /receipts/{id}/lock` 取得或續約（15 分鐘），`DELETE` 釋放；建立收款單的人自動持有。修改草稿必須持有鎖（409 `LOCK_REQUIRED`），他人持有時回 409 `DOCUMENT_LOCKED` 並寫出姓名。事件 `document.locked／unlocked／changed` 經 `Notifier.DocumentAsync` 廣播。前端 `ReceiptEditor` 開啟時取鎖、使用者有操作時每 4 分鐘續約、關閉時釋放。
+- 前端 `features/receivables/`：`CustomerList`、`ReceiptList`、`ReceiptEditor`、`AgingReport`；傳票輸入在應收帳款列多一個客戶欄（`data-nav="partner-N"`）。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

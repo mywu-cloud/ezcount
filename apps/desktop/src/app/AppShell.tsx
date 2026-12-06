@@ -7,6 +7,10 @@ import { formatRocMonth } from "../lib/rocDate";
 import { JournalEditor } from "../features/journal/JournalEditor";
 import { JournalList } from "../features/journal/JournalList";
 import { QuickEntryCard } from "../features/quick/QuickEntryCard";
+import { AgingReport } from "../features/receivables/AgingReport";
+import { CustomerList } from "../features/receivables/CustomerList";
+import { ReceiptEditor } from "../features/receivables/ReceiptEditor";
+import { ReceiptList } from "../features/receivables/ReceiptList";
 import type { QuickEntryKind } from "../api/types";
 import { useSession } from "../session/session";
 import { Notice } from "../ui/Form";
@@ -18,7 +22,20 @@ type View =
   | { kind: "home" }
   | { kind: "quick"; entryKind: QuickEntryKind }
   | { kind: "journal" }
-  | { kind: "journal-edit"; id: string | null };
+  | { kind: "journal-edit"; id: string | null }
+  | { kind: "customers" }
+  | { kind: "receipts" }
+  | { kind: "receipt-edit"; id: string | null }
+  | { kind: "aging" };
+
+const MENU: { label: string; view: View; active: View["kind"][] }[] = [
+  { label: "首頁", view: { kind: "home" }, active: ["home"] },
+  { label: "收支記帳", view: { kind: "quick", entryKind: "expense" }, active: ["quick"] },
+  { label: "傳票", view: { kind: "journal" }, active: ["journal", "journal-edit"] },
+  { label: "客戶與廠商", view: { kind: "customers" }, active: ["customers"] },
+  { label: "收款單", view: { kind: "receipts" }, active: ["receipts", "receipt-edit"] },
+  { label: "應收帳齡", view: { kind: "aging" }, active: ["aging"] },
+];
 
 interface Props {
   company: Company;
@@ -90,39 +107,27 @@ export function AppShell({ company, onSignOut }: Props) {
       </header>
       <nav className="shell-sidebar" aria-label="主選單">
         <ul className="shell-menu">
-          <li>
-            <button
-              type="button"
-              className="shell-menu-item"
-              aria-current={view.kind === "home" ? "page" : undefined}
-              onClick={() => setView({ kind: "home" })}
-            >
-              首頁
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              className="shell-menu-item"
-              aria-current={view.kind === "quick" ? "page" : undefined}
-              onClick={() => setView({ kind: "quick", entryKind: "expense" })}
-            >
-              收支記帳
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              className="shell-menu-item"
-              aria-current={view.kind === "journal" || view.kind === "journal-edit" ? "page" : undefined}
-              onClick={() => setView({ kind: "journal" })}
-            >
-              傳票
-            </button>
-          </li>
+          {MENU.map((m) => (
+            <li key={m.label}>
+              <button
+                type="button"
+                className="shell-menu-item"
+                aria-current={m.active.includes(view.kind) ? "page" : undefined}
+                onClick={() => setView(m.view)}
+              >
+                {m.label}
+              </button>
+            </li>
+          ))}
         </ul>
       </nav>
       <main className="shell-main">
+        {view.kind === "customers" && <CustomerList companyId={company.id} />}
+        {view.kind === "receipts" && <ReceiptList companyId={company.id} onOpen={(id) => setView({ kind: "receipt-edit", id })} />}
+        {view.kind === "receipt-edit" && (
+          <ReceiptEditor key={view.id ?? "new"} companyId={company.id} receiptId={view.id} onClose={() => setView({ kind: "receipts" })} />
+        )}
+        {view.kind === "aging" && <AgingReport companyId={company.id} />}
         {view.kind === "quick" && (
           <QuickEntryCard key={view.entryKind} companyId={company.id} initialKind={view.entryKind} />
         )}
@@ -167,6 +172,13 @@ export function AppShell({ company, onSignOut }: Props) {
                 onClick={() => setView({ kind: "quick", entryKind: "expense" })}
               >
                 ＋支出
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setView({ kind: "receipt-edit", id: null })}
+              >
+                ＋收款
               </button>
               <button
                 type="button"

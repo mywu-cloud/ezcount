@@ -13,6 +13,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
     public DbSet<JournalTemplate> JournalTemplates => Set<JournalTemplate>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
+    public DbSet<DocumentAllocation> DocumentAllocations => Set<DocumentAllocation>();
+    public DbSet<Partner> Partners => Set<Partner>();
     public DbSet<JournalTemplateLine> JournalTemplateLines => Set<JournalTemplateLine>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -26,6 +28,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
         builder.Properties<DocumentType>().HaveConversion<ModelConventions.SnakeEnumConverter<DocumentType>>().HaveMaxLength(20);
         builder.Properties<QuickEntryKind>().HaveConversion<ModelConventions.SnakeEnumConverter<QuickEntryKind>>().HaveMaxLength(10);
         builder.Properties<PaymentMethod>().HaveConversion<ModelConventions.SnakeEnumConverter<PaymentMethod>>().HaveMaxLength(20);
+        builder.Properties<PartnerKind>().HaveConversion<ModelConventions.SnakeEnumConverter<PartnerKind>>().HaveMaxLength(10);
     }
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -70,6 +73,8 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             // SQLite stores decimals as TEXT (no REAL rounding); see docs/00-decisions.md (A3).
             e.HasIndex(x => new { x.EntryId, x.LineNo }).IsUnique();
             e.HasIndex(x => x.AccountId);
+            // No foreign key to partners: lines saved before B4 may carry ids; the API validates new ones.
+            e.HasIndex(x => x.PartnerId);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -105,6 +110,31 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             e.Property(x => x.InvoiceNo).HasMaxLength(10);
             e.Property(x => x.Version).IsConcurrencyToken();
             e.HasOne<JournalEntry>().WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.VoidReason).HasMaxLength(200);
+            e.HasIndex(x => x.PartnerId);
+            e.HasOne<Partner>().WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Allocations).WithOne().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<DocumentAllocation>(e =>
+        {
+            e.ToTable("document_allocations");
+            e.HasIndex(x => new { x.DocumentId, x.LineNo }).IsUnique();
+            e.HasIndex(x => x.JournalLineId);
+            e.HasOne<JournalLine>().WithMany().HasForeignKey(x => x.JournalLineId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Partner>(e =>
+        {
+            e.ToTable("partners");
+            e.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            e.Property(x => x.TaxId).HasMaxLength(8);
+            e.Property(x => x.Contact).HasMaxLength(60);
+            e.Property(x => x.Phone).HasMaxLength(30);
+            e.Property(x => x.Email).HasMaxLength(254);
+            e.Property(x => x.Address).HasMaxLength(200);
+            e.Property(x => x.Version).IsConcurrencyToken();
+            e.HasIndex(x => x.Name);
         });
 
         b.Entity<Attachment>(e =>

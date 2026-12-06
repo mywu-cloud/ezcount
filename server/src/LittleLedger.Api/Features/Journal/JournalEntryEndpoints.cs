@@ -132,6 +132,16 @@ public static class JournalEntryEndpoints
         var accounts = await AccountsForAsync(ctx, lines.Select(l => l.AccountId), ct);
         JournalEngine.ValidateLines(lines, accounts.ToDictionary(a => a.Key, a => (IAccountInfo)a.Value));
         EnsureInScope(ctx, lines.Select(l => l.DeptId));
+        // 往來對象 (B4): must exist and be active; receivables are tracked by it.
+        var partnerIds = lines.Where(l => l.PartnerId is not null).Select(l => l.PartnerId!.Value).Distinct().ToList();
+        if (partnerIds.Count > 0)
+        {
+            var active = await ctx.Book.Partners.AsNoTracking().Where(p => partnerIds.Contains(p.Id) && p.IsActive).Select(p => p.Id).ToListAsync(ct);
+            var missing = lines.Select((l, i) => (l, i)).FirstOrDefault(x => x.l.PartnerId is { } id && !active.Contains(id));
+            if (missing.l is not null)
+                throw new ApiException(StatusCodes.Status422UnprocessableEntity, "INVALID_PARTNER", "往來對象不正確",
+                    $"第 {missing.i + 1} 列的往來對象不存在或已停用，請重新選擇。");
+        }
     }
 
     private static List<JournalLine> ToLines(Guid entryId, IReadOnlyList<JournalLineInput> lines) =>

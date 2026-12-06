@@ -1,0 +1,66 @@
+.ar-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ar-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ar-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.ar-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.ar-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ar-total {
+  font-size: var(--text-amount-lg-size);
+  line-height: var(--text-amount-lg-line);
+  font-weight: var(--text-amount-lg-weight);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ar-lock {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ar-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.ar-table-total th,
+.ar-table-total td {
+  font-weight: var(--text-body-strong-weight);
+  border-top: 2px solid var(--color-border-strong);
+}
+
+@media (max-width: 1100px) {
+  .ar-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ar-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

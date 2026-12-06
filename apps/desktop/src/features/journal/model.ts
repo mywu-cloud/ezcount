@@ -9,6 +9,8 @@ export interface LineDraft {
   memo: string;
   debit: string;
   credit: string;
+  /** 往來對象 (customer on 應收帳款 lines); "" when none. */
+  partnerId: string;
 }
 
 let nextKey = 0;
@@ -18,10 +20,11 @@ export const newLine = (patch: Partial<LineDraft> = {}): LineDraft => ({
   memo: "",
   debit: "",
   credit: "",
+  partnerId: "",
   ...patch,
 });
 
-export const isBlank = (l: LineDraft) => !l.accountId && !l.memo.trim() && !l.debit.trim() && !l.credit.trim();
+export const isBlank = (l: LineDraft) => !l.accountId && !l.memo.trim() && !l.debit.trim() && !l.credit.trim() && !l.partnerId;
 
 /** Totals of the parsable amounts; the difference is debit − credit. */
 export function totals(lines: LineDraft[]) {
@@ -48,8 +51,8 @@ export function fillDifference(lines: LineDraft[], index: number): LineDraft[] {
 /** F3 複製上一列: account, memo and amounts of the row above. */
 export function copyPrevious(lines: LineDraft[], index: number): LineDraft[] {
   if (index <= 0) return lines;
-  const { accountId, memo, debit, credit } = lines[index - 1];
-  return lines.map((l, i) => (i === index ? { ...l, accountId, memo, debit, credit } : l));
+  const { accountId, memo, debit, credit, partnerId } = lines[index - 1];
+  return lines.map((l, i) => (i === index ? { ...l, accountId, memo, debit, credit, partnerId } : l));
 }
 
 export interface LinePayload {
@@ -57,6 +60,7 @@ export interface LinePayload {
   memo: string | null;
   debit: string;
   credit: string;
+  partnerId?: string | null;
 }
 
 /**
@@ -76,15 +80,17 @@ export function toPayload(lines: LineDraft[]): { lines: LinePayload[] } | { erro
     const dz = !d || new Decimal(d).isZero();
     const cz = !c || new Decimal(c).isZero();
     if (dz === cz) return { error: `第 ${n} 列請在借方或貸方擇一輸入金額。` };
-    out.push({ accountId: l.accountId, memo: l.memo.trim() || null, debit: d ?? "0.00", credit: c ?? "0.00" });
+    out.push({ accountId: l.accountId, memo: l.memo.trim() || null, debit: d ?? "0.00", credit: c ?? "0.00", partnerId: l.partnerId || null });
   }
   return { lines: out };
 }
 
 /** Lines of a saved entry or template back into editable rows ("0.00" shown as empty). */
-export function fromDto(lines: Pick<JournalLineDto, "accountId" | "memo" | "debit" | "credit">[]): LineDraft[] {
+export function fromDto(lines: (Pick<JournalLineDto, "accountId" | "memo" | "debit" | "credit"> & { partnerId?: string | null })[]): LineDraft[] {
   const amount = (a: string) => (new Decimal(a).isZero() ? "" : a);
-  return lines.map((l) => newLine({ accountId: l.accountId, memo: l.memo ?? "", debit: amount(l.debit), credit: amount(l.credit) }));
+  return lines.map((l) =>
+    newLine({ accountId: l.accountId, memo: l.memo ?? "", debit: amount(l.debit), credit: amount(l.credit), partnerId: l.partnerId ?? "" }),
+  );
 }
 
 /** Template lines may leave amounts open; a template saves whatever rows are filled in. */

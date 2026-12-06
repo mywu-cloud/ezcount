@@ -12,6 +12,7 @@ import type {
   EntryType,
   JournalEntry,
   JournalTemplate,
+  Partner,
 } from "../../api/types";
 import { formatNtd, isZero } from "../../lib/money";
 import { formatRoc, parseDateInput } from "../../lib/rocDate";
@@ -34,6 +35,9 @@ import {
 import "./journal.css";
 
 const MANUAL_TYPES: EntryType[] = ["receipt", "payment", "transfer"];
+
+/** 應收帳款 lines carry a customer so receipts can settle them (same rule as ReceivableRules). */
+const isReceivable = (a: Account | undefined) => !!a && a.normalSide === "debit" && a.name.startsWith("應收帳款");
 
 interface Props {
   companyId: string;
@@ -64,6 +68,7 @@ export function JournalEditor({ companyId, entryId, onClose }: Props) {
   const { call } = useSession();
   const base = `/companies/${companyId}/journal-entries`;
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [customers, setCustomers] = useState<Partner[]>([]);
   const [templates, setTemplates] = useState<JournalTemplate[]>([]);
   const [entry, setEntry] = useState<JournalEntry | null>(null);
   const [loading, setLoading] = useState(entryId !== null);
@@ -99,6 +104,11 @@ export function JournalEditor({ companyId, entryId, onClose }: Props) {
     );
     call<JournalTemplate[]>(`/companies/${companyId}/journal-templates`).then(
       ({ data }) => !cancelled && setTemplates(data),
+      () => undefined,
+    );
+    // Customers for 應收帳款 lines (B4); without sales.view the column just stays hidden.
+    call<Partner[]>(`/companies/${companyId}/partners?kind=customer`).then(
+      ({ data }) => !cancelled && setCustomers(data),
       () => undefined,
     );
     return () => {
@@ -165,7 +175,7 @@ export function JournalEditor({ companyId, entryId, onClose }: Props) {
   const currentRow = () => {
     const nav =
       (document.activeElement as HTMLElement | null)?.dataset?.nav ?? "";
-    const m = /^(?:acct|memo|debit|credit)-(\d+)$/.exec(nav);
+    const m = /^(?:acct|partner|memo|debit|credit)-(\d+)$/.exec(nav);
     return m ? Number(m[1]) : lines.length - 1;
   };
 
@@ -570,15 +580,32 @@ export function JournalEditor({ companyId, entryId, onClose }: Props) {
                   value={l.accountId}
                   onChange={(accountId) => setLine(l.key, { accountId })}
                   onCommit={() => {
-                    const el = rootRef.current?.querySelector<HTMLElement>(
-                      `[data-nav="acct-${i}"]`,
-                    );
-                    if (el) moveNext(el);
+                    // After this render, so a customer field that just appeared is next.
+                    setTimeout(() => {
+                      const el = rootRef.current?.querySelector<HTMLElement>(`[data-nav="acct-${i}"]`);
+                      if (el) moveNext(el);
+                    }, 0);
                   }}
                   label={`第 ${i + 1} 列科目`}
                   navId={`acct-${i}`}
                   disabled={!editable}
                 />
+                {isReceivable(accounts.find((a) => a.id === l.accountId)) && (
+                  <select
+                    className="input journal-partner"
+                    aria-label={`第 ${i + 1} 列客戶`}
+                    data-nav={`partner-${i}`}
+                    value={l.partnerId}
+                    disabled={!editable}
+                    onChange={(e) => setLine(l.key, { partnerId: e.target.value })}
+                  >
+                    <option value="">{customers.length ? "客戶（應收帳款要指定）" : "尚無客戶"}</option>
+                    {customers.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                    {l.partnerId && !customers.some((c) => c.id === l.partnerId) && <option value={l.partnerId}>（其他客戶）</option>}
+                  </select>
+                )}
               </td>
               <td>
                 <input

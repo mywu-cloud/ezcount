@@ -165,6 +165,14 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<string>("ApprovedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("approved_by");
+
                     b.Property<string>("CategoryCode")
                         .HasMaxLength(30)
                         .HasColumnType("TEXT")
@@ -213,15 +221,35 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("invoice_no");
 
+                    b.Property<string>("LockExpiresAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lock_expires_at");
+
+                    b.Property<Guid?>("LockUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lock_user_id");
+
                     b.Property<string>("Note")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT")
                         .HasColumnName("note");
 
+                    b.Property<Guid?>("PartnerId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("partner_id");
+
                     b.Property<string>("PaymentMethod")
                         .HasMaxLength(20)
                         .HasColumnType("TEXT")
                         .HasColumnName("payment_method");
+
+                    b.Property<string>("PostedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("posted_at");
+
+                    b.Property<Guid?>("PostedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("posted_by");
 
                     b.Property<string>("QuickKind")
                         .HasMaxLength(10)
@@ -233,6 +261,14 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT")
                         .HasColumnName("status");
+
+                    b.Property<string>("SubmittedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("submitted_by");
 
                     b.Property<decimal>("Subtotal")
                         .HasColumnType("TEXT")
@@ -265,6 +301,11 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("version");
 
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("void_reason");
+
                     b.HasKey("Id")
                         .HasName("pk_documents");
 
@@ -278,7 +319,46 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                     b.HasIndex("EntryId")
                         .HasDatabaseName("ix_documents_entry_id");
 
+                    b.HasIndex("PartnerId")
+                        .HasDatabaseName("ix_documents_partner_id");
+
                     b.ToTable("documents", (string)null);
+                });
+
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.DocumentAllocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("document_id");
+
+                    b.Property<Guid>("JournalLineId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("journal_line_id");
+
+                    b.Property<short>("LineNo")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("line_no");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_allocations");
+
+                    b.HasIndex("JournalLineId")
+                        .HasDatabaseName("ix_document_allocations_journal_line_id");
+
+                    b.HasIndex("DocumentId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_allocations_document_id_line_no");
+
+                    b.ToTable("document_allocations", (string)null);
                 });
 
             modelBuilder.Entity("LittleLedger.Data.CompanyDb.JournalEntry", b =>
@@ -462,6 +542,9 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                     b.HasIndex("AccountId")
                         .HasDatabaseName("ix_journal_lines_account_id");
 
+                    b.HasIndex("PartnerId")
+                        .HasDatabaseName("ix_journal_lines_partner_id");
+
                     b.HasIndex("EntryId", "LineNo")
                         .IsUnique()
                         .HasDatabaseName("ix_journal_lines_entry_id_line_no");
@@ -572,6 +655,90 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                     b.ToTable("journal_template_lines", (string)null);
                 });
 
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.Partner", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("address");
+
+                    b.Property<string>("Contact")
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("contact");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("email");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<int>("PaymentTermsDays")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("payment_terms_days");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("TaxId")
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tax_id");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_partners");
+
+                    b.HasIndex("Name")
+                        .HasDatabaseName("ix_partners_name");
+
+                    b.ToTable("partners", (string)null);
+                });
+
             modelBuilder.Entity("LittleLedger.Data.CompanyDb.Period", b =>
                 {
                     b.Property<Guid>("Id")
@@ -627,6 +794,29 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                         .HasForeignKey("EntryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_documents_journal_entries_entry_id");
+
+                    b.HasOne("LittleLedger.Data.CompanyDb.Partner", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_documents_partners_partner_id");
+                });
+
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.DocumentAllocation", b =>
+                {
+                    b.HasOne("LittleLedger.Data.CompanyDb.Document", null)
+                        .WithMany("Allocations")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_allocations_documents_document_id");
+
+                    b.HasOne("LittleLedger.Data.CompanyDb.JournalLine", null)
+                        .WithMany()
+                        .HasForeignKey("JournalLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_allocations_journal_lines_journal_line_id");
                 });
 
             modelBuilder.Entity("LittleLedger.Data.CompanyDb.JournalLine", b =>
@@ -661,6 +851,11 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_journal_template_lines_journal_templates_template_id");
+                });
+
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.Document", b =>
+                {
+                    b.Navigation("Allocations");
                 });
 
             modelBuilder.Entity("LittleLedger.Data.CompanyDb.JournalEntry", b =>

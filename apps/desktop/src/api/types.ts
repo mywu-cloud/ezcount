@@ -99,6 +99,7 @@ export interface JournalLineDto {
   credit: string;
   memo: string | null;
   deptId: string | null;
+  partnerId: string | null;
 }
 
 export interface JournalEntry {
@@ -176,4 +177,93 @@ export interface QuickEntry {
   version: number;
   lines: { side: "debit" | "credit"; accountId: string; accountCode: string; accountName: string; amount: string }[];
   attachments: Attachment[];
+}
+
+export type PartnerKind = "customer" | "vendor" | "both";
+
+export interface Partner {
+  id: string;
+  kind: PartnerKind;
+  name: string;
+  taxId: string | null;
+  contact: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  paymentTermsDays: number;
+  isActive: boolean;
+  version: number;
+}
+
+export interface OpenItem {
+  lineId: string;
+  entryId: string;
+  entryNo: string | null;
+  entryDate: string;
+  dueDate: string;
+  memo: string;
+  partnerId: string;
+  partnerName: string;
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  original: string;
+  settled: string;
+  open: string;
+}
+
+export interface Allocation {
+  lineNo: number;
+  lineId: string;
+  entryNo: string | null;
+  entryDate: string;
+  memo: string;
+  accountCode: string;
+  accountName: string;
+  original: string;
+  amount: string;
+}
+
+export interface DocumentLock {
+  userId: string;
+  displayName: string;
+  expiresAt: string;
+}
+
+export interface Receipt {
+  id: string;
+  docNo: string;
+  date: string;
+  partnerId: string;
+  partnerName: string;
+  paymentMethod: PaymentMethod;
+  note: string | null;
+  status: EntryStatus;
+  total: string;
+  entryId: string | null;
+  entryNo: string | null;
+  createdBy: string | null;
+  approvedBy: string | null;
+  voidReason: string | null;
+  version: number;
+  lock: DocumentLock | null;
+  allocations: Allocation[];
+}
+
+export interface AgingRow {
+  partnerId: string;
+  partnerName: string;
+  paymentTermsDays: number;
+  current: string;
+  days1To30: string;
+  days31To60: string;
+  days61To90: string;
+  over90: string;
+  total: string;
+}
+
+export interface Aging {
+  asOf: string;
+  rows: AgingRow[];
+  totals: AgingRow;
 }

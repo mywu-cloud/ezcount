@@ -90,6 +90,23 @@ public class PermissionTests : IAsyncLifetime
         { "POST", "/api/v1/companies/{cid:guid}/journal-templates" },
         { "DELETE", "/api/v1/companies/{cid:guid}/journal-templates/{id:guid}" },
         { "GET", "/api/v1/companies/{cid:guid}/quick-entries/setup" },
+        { "GET", "/api/v1/companies/{cid:guid}/partners" },
+        { "POST", "/api/v1/companies/{cid:guid}/partners" },
+        { "PUT", "/api/v1/companies/{cid:guid}/partners/{id:guid}" },
+        { "GET", "/api/v1/companies/{cid:guid}/receivables" },
+        { "GET", "/api/v1/companies/{cid:guid}/receivables/aging" },
+        { "GET", "/api/v1/companies/{cid:guid}/receipts" },
+        { "GET", "/api/v1/companies/{cid:guid}/receipts/{id:guid}" },
+        { "POST", "/api/v1/companies/{cid:guid}/receipts" },
+        { "PUT", "/api/v1/companies/{cid:guid}/receipts/{id:guid}" },
+        { "DELETE", "/api/v1/companies/{cid:guid}/receipts/{id:guid}" },
+        { "POST", "/api/v1/companies/{cid:guid}/receipts/{id:guid}/lock" },
+        { "DELETE", "/api/v1/companies/{cid:guid}/receipts/{id:guid}/lock" },
+        { "POST", "/api/v1/companies/{cid:guid}/receipts/{id:guid}/submit" },
+        { "POST", "/api/v1/companies/{cid:guid}/receipts/{id:guid}/return" },
+        { "POST", "/api/v1/companies/{cid:guid}/receipts/{id:guid}/approve" },
+        { "POST", "/api/v1/companies/{cid:guid}/receipts/{id:guid}/post" },
+        { "POST", "/api/v1/companies/{cid:guid}/receipts/{id:guid}/void" },
         { "GET", "/api/v1/companies/{cid:guid}/quick-entries" },
         { "GET", "/api/v1/companies/{cid:guid}/quick-entries/{id:guid}" },
         { "POST", "/api/v1/companies/{cid:guid}/quick-entries" },
@@ -138,8 +155,15 @@ public class PermissionTests : IAsyncLifetime
     {
         var requirement = ApiEndpoints().Single(e => Key(e) == $"{method} {template}").Metadata.GetMetadata<PermissionRequirement>()!;
         // 會計人員 lacks system permissions; 業務／門市 lacks general-ledger and cashbook permissions.
-        var isLedger = requirement.Module is Modules.GeneralLedger or Modules.Cashbook;
-        var (clerkId, clerk) = await SignedInUserAsync("clerk", isLedger ? BuiltInRoles.SalesId : BuiltInRoles.AccountantId);
+        var isLedger = requirement.Module is Modules.GeneralLedger or Modules.Cashbook or Modules.Sales;
+        // 人資 has no sales permissions at all (會計人員 may view sales).
+        var role = requirement.Module switch
+        {
+            Modules.GeneralLedger or Modules.Cashbook => BuiltInRoles.SalesId,
+            Modules.Sales => BuiltInRoles.HumanResourcesId,
+            _ => BuiltInRoles.AccountantId,
+        };
+        var (clerkId, clerk) = await SignedInUserAsync("clerk", role);
         var url = template
             .Replace("{cid:guid}", _factory.CompanyId.ToString())
             .Replace("{aid:guid}", Guid.NewGuid().ToString())

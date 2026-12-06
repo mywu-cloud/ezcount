@@ -6,6 +6,7 @@ namespace LittleLedger.Data.CompanyDb;
 public enum DocumentType
 {
     QuickEntry,
+    Receipt,
 }
 
 /// <summary>
@@ -33,6 +34,46 @@ public sealed class Document : Tracked
     public decimal Total { get; set; }
     public Guid? EntryId { get; set; }
     public bool CountsTowardTrial { get; set; }
+
+    /// <summary>收款單: the customer.</summary>
+    public Guid? PartnerId { get; set; }
+    public Guid? SubmittedBy { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    public Guid? ApprovedBy { get; set; }
+    public DateTimeOffset? ApprovedAt { get; set; }
+    public Guid? PostedBy { get; set; }
+    public DateTimeOffset? PostedAt { get; set; }
+    public string? VoidReason { get; set; }
+    /// <summary>單據編輯鎖 (02-architecture.md): released after 15 idle minutes.</summary>
+    public Guid? LockUserId { get; set; }
+    public DateTimeOffset? LockExpiresAt { get; set; }
+
+    public List<DocumentAllocation> Allocations { get; set; } = [];
+}
+
+/// <summary>收款單沖帳: the part of an open receivable (a journal line) this receipt settles.</summary>
+public sealed class DocumentAllocation
+{
+    public Guid Id { get; set; }
+    public Guid DocumentId { get; set; }
+    public short LineNo { get; set; }
+    public Guid JournalLineId { get; set; }
+    public decimal Amount { get; set; }
+}
+
+/// <summary>partners 往來對象 (03-data-model.md).</summary>
+public sealed class Partner : Tracked
+{
+    public Guid Id { get; set; }
+    public PartnerKind Kind { get; set; }
+    public string Name { get; set; } = "";
+    public string? TaxId { get; set; }
+    public string? Contact { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public string? Address { get; set; }
+    public int PaymentTermsDays { get; set; }
+    public bool IsActive { get; set; } = true;
 }
 
 /// <summary>

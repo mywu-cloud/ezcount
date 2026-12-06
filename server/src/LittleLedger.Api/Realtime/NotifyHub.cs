@@ -31,20 +31,31 @@ public sealed class NotifyHub(PermissionService permissions) : Hub
 public static class NotifyEvents
 {
     public const string TrialUpdated = "trial.updated";
+    public const string DocumentLocked = "document.locked";
+    public const string DocumentUnlocked = "document.unlocked";
+    public const string DocumentChanged = "document.changed";
 }
+
+/// <summary>document.locked／unlocked／changed payload.</summary>
+public sealed record DocumentEvent(Guid DocumentId, Guid? UserId, string? DisplayName, DateTimeOffset? LockExpiresAt);
 
 /// <summary>Sends events to everyone who has a company open. Failures never affect the request.</summary>
 public sealed class Notifier(IHubContext<NotifyHub> hub, ILogger<Notifier> logger)
 {
-    public async Task TrialUpdatedAsync(Guid companyId, TrialStatus status)
+    public Task TrialUpdatedAsync(Guid companyId, TrialStatus status) =>
+        SendAsync(companyId, NotifyEvents.TrialUpdated, TrialStatusDto.From(status));
+
+    public Task DocumentAsync(Guid companyId, string eventName, DocumentEvent payload) => SendAsync(companyId, eventName, payload);
+
+    private async Task SendAsync(Guid companyId, string eventName, object payload)
     {
         try
         {
-            await hub.Clients.Group(NotifyHub.Group(companyId)).SendAsync(NotifyEvents.TrialUpdated, TrialStatusDto.From(status));
+            await hub.Clients.Group(NotifyHub.Group(companyId)).SendAsync(eventName, payload);
         }
         catch (Exception e)
         {
-            logger.LogWarning(e, "Could not send {Event} for company {CompanyId}", NotifyEvents.TrialUpdated, companyId);
+            logger.LogWarning(e, "Could not send {Event} for company {CompanyId}", eventName, companyId);
         }
     }
 }

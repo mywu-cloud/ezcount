@@ -233,3 +233,7 @@
 .combobox-empty {
   color: var(--color-muted);
 }
+
+.journal-partner {
+  margin-top: var(--space-1);
+}
