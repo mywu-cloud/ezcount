@@ -312,3 +312,53 @@ export interface FromStatement {
   amount: string;
   description: string;
 }
+
+export type IncomeType = "salary_non_fixed" | "professional" | "royalty" | "rent" | "interest" | "prize" | "other";
+
+export interface WithholdingCalculation {
+  incomeType: IncomeType;
+  formatCode: string;
+  gross: string;
+  tax: string;
+  nhi: string;
+  net: string;
+  taxNote: string;
+  nhiNote: string;
+  expenseAccountName: string;
+}
+
+export interface Withholding {
+  id: string;
+  documentId: string;
+  docNo: string;
+  incomeType: IncomeType;
+  formatCode: string;
+  incomeLabel: string;
+  payeeName: string;
+  payeeIdMasked: string;
+  payeeAddress: string;
+  payDate: string;
+  periodFrom: string;
+  periodTo: string;
+  gross: string;
+  tax: string;
+  nhi: string;
+  net: string;
+  nhiExempt: boolean;
+  detailCode: string | null;
+  paymentMethod: PaymentMethod;
+  bankAccountId: string | null;
+  note: string | null;
+  status: EntryStatus;
+  entryId: string | null;
+  entryNo: string | null;
+  version: number;
+}
+
+export interface WithholdingSummary {
+  year: number;
+  rows: { payeeIdMasked: string; payeeName: string; incomeType: IncomeType; formatCode: string; payments: number; gross: string; tax: string; nhi: string; net: string }[];
+  gross: string;
+  tax: string;
+  nhi: string;
+}

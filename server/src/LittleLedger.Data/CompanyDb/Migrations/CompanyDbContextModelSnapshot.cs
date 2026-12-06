@@ -913,6 +913,96 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                     b.ToTable("periods", (string)null);
                 });
 
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.Withholding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DetailCode")
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("detail_code");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("document_id");
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("gross_amount");
+
+                    b.Property<string>("IncomeType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("income_type");
+
+                    b.Property<bool>("NhiExempt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("nhi_exempt");
+
+                    b.Property<decimal>("NhiSupplement")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("nhi_supplement");
+
+                    b.Property<DateOnly>("PayDate")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("pay_date");
+
+                    b.Property<string>("PayeeAddress")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("payee_address");
+
+                    b.Property<string>("PayeeIdEnc")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("payee_id_enc");
+
+                    b.Property<string>("PayeeIdMasked")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("payee_id_masked");
+
+                    b.Property<string>("PayeeName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("payee_name");
+
+                    b.Property<string>("PeriodFrom")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("period_from");
+
+                    b.Property<string>("PeriodTo")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("period_to");
+
+                    b.Property<decimal>("WithholdingTax")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("withholding_tax");
+
+                    b.HasKey("Id")
+                        .HasName("pk_withholdings");
+
+                    b.HasIndex("DocumentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_withholdings_document_id");
+
+                    b.HasIndex("PayDate")
+                        .HasDatabaseName("ix_withholdings_pay_date");
+
+                    b.ToTable("withholdings", (string)null);
+                });
+
             modelBuilder.Entity("LittleLedger.Data.CompanyDb.Account", b =>
                 {
                     b.HasOne("LittleLedger.Data.CompanyDb.Account", null)
@@ -1018,6 +1108,16 @@ namespace LittleLedger.Data.CompanyDb.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_journal_template_lines_journal_templates_template_id");
+                });
+
+            modelBuilder.Entity("LittleLedger.Data.CompanyDb.Withholding", b =>
+                {
+                    b.HasOne("LittleLedger.Data.CompanyDb.Document", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_withholdings_documents_document_id");
                 });
 
             modelBuilder.Entity("LittleLedger.Data.CompanyDb.Document", b =>

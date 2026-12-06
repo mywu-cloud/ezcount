@@ -247,7 +247,7 @@ public static class BankEndpoints
                 throw new ApiException(StatusCodes.Status409Conflict, "STATEMENT_LINE_MATCHED", "對帳單明細已配對", "這筆明細已經配對，請先取消配對。");
             var candidate = (await CandidatesAsync(book, bank, ct)).FirstOrDefault(c => c.Id == input.DocumentId)
                 ?? throw new ApiException(StatusCodes.Status422UnprocessableEntity, "DOCUMENT_NOT_MATCHABLE", "這張單據不能配對",
-                    "只能配對使用這個銀行帳戶、尚未作廢、還沒配對過的簡易記帳或收款單。");
+                    "只能配對使用這個銀行帳戶、尚未作廢、還沒配對過的簡易記帳、收款單或扣繳付款。");
             if (candidate.Amount != line.Amount)
                 throw new ApiException(StatusCodes.Status422UnprocessableEntity, "STATEMENT_AMOUNT_MISMATCH", "金額不同",
                     $"對帳單是 {RoundingRules.Display(line.Amount)}，單據 {candidate.DocNo} 是 {RoundingRules.Display(candidate.Amount)}，不能配對。");
@@ -302,7 +302,7 @@ public static class BankEndpoints
         var includeUnnamed = generic == bank.AccountId;
         var matched = book.BankStatementLines.Where(l => l.MatchedDocumentId != null).Select(l => l.MatchedDocumentId);
         var docs = await book.Documents.AsNoTracking()
-            .Where(d => d.Status != EntryStatus.Void && (d.DocType == DocumentType.QuickEntry || d.DocType == DocumentType.Receipt)
+            .Where(d => d.Status != EntryStatus.Void && (d.DocType == DocumentType.QuickEntry || d.DocType == DocumentType.Receipt || d.DocType == DocumentType.Payment)
                         && (d.BankAccountId == bank.Id || (includeUnnamed && d.BankAccountId == null))
                         && !matched.Contains(d.Id))
             .ToListAsync(ct);

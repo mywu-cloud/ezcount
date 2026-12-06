@@ -16,6 +16,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
     public DbSet<DocumentAllocation> DocumentAllocations => Set<DocumentAllocation>();
     public DbSet<Partner> Partners => Set<Partner>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+    public DbSet<Withholding> Withholdings => Set<Withholding>();
     public DbSet<BankStatementLine> BankStatementLines => Set<BankStatementLine>();
     public DbSet<JournalTemplateLine> JournalTemplateLines => Set<JournalTemplateLine>();
 
@@ -30,6 +31,7 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
         builder.Properties<DocumentType>().HaveConversion<ModelConventions.SnakeEnumConverter<DocumentType>>().HaveMaxLength(20);
         builder.Properties<QuickEntryKind>().HaveConversion<ModelConventions.SnakeEnumConverter<QuickEntryKind>>().HaveMaxLength(10);
         builder.Properties<PaymentMethod>().HaveConversion<ModelConventions.SnakeEnumConverter<PaymentMethod>>().HaveMaxLength(20);
+        builder.Properties<LittleLedger.Core.Withholding.IncomeType>().HaveConversion<ModelConventions.SnakeEnumConverter<LittleLedger.Core.Withholding.IncomeType>>().HaveMaxLength(20);
         builder.Properties<PartnerKind>().HaveConversion<ModelConventions.SnakeEnumConverter<PartnerKind>>().HaveMaxLength(10);
     }
 
@@ -125,6 +127,21 @@ public sealed class CompanyDbContext(DbContextOptions<CompanyDbContext> options)
             e.HasIndex(x => new { x.DocumentId, x.LineNo }).IsUnique();
             e.HasIndex(x => x.JournalLineId);
             e.HasOne<JournalLine>().WithMany().HasForeignKey(x => x.JournalLineId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Withholding>(e =>
+        {
+            e.ToTable("withholdings");
+            e.Property(x => x.PayeeName).HasMaxLength(50).IsRequired();
+            e.Property(x => x.PayeeIdEnc).IsRequired();
+            e.Property(x => x.PayeeIdMasked).HasMaxLength(10).IsRequired();
+            e.Property(x => x.PayeeAddress).HasMaxLength(100).IsRequired();
+            e.Property(x => x.PeriodFrom).HasMaxLength(7).IsRequired();
+            e.Property(x => x.PeriodTo).HasMaxLength(7).IsRequired();
+            e.Property(x => x.DetailCode).HasMaxLength(12);
+            e.HasIndex(x => x.DocumentId).IsUnique();
+            e.HasIndex(x => x.PayDate);
+            e.HasOne<Document>().WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<BankAccount>(e =>

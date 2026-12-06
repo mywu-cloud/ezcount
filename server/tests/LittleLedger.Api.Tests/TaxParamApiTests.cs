@@ -77,7 +77,7 @@ public class TaxParamApiTests : IAsyncLifetime
     {
         var packages = (await (await _admin.GetAsync("/api/v1/tax-params/packages")).ReadJsonAsync()).EnumerateArray().ToList();
         var builtin = Assert.Single(packages);
-        Assert.Equal("builtin-2026.12", builtin.GetProperty("packageId").GetString());
+        Assert.Equal(LittleLedger.Core.TaxParams.BuiltInTaxParams.PackageId, builtin.GetProperty("packageId").GetString());
         Assert.Equal("builtin", builtin.GetProperty("origin").GetString());
 
         // A restart (new host on the same data folder) does not install it again.

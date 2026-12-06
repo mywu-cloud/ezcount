@@ -13,11 +13,20 @@ public static class RoundingRules
     /// <summary>Ledger amounts: 2 decimals, half away from zero.</summary>
     public static decimal Money(decimal amount) => decimal.Round(amount, MoneyDecimals, MidpointRounding.AwayFromZero);
 
-    /// <summary>Whole New Taiwan dollars (營業稅額、發票金額、薪資扣繳): half away from zero.</summary>
+    /// <summary>Whole New Taiwan dollars (營業稅額、發票金額): half away from zero.</summary>
     public static decimal WholeDollars(decimal amount) => decimal.Round(amount, 0, MidpointRounding.AwayFromZero);
 
     /// <summary>Tax on an amount at a rate, rounded to whole dollars (e.g. 5% 營業稅).</summary>
     public static decimal Tax(decimal amount, decimal rate) => WholeDollars(amount * rate);
+
+    /// <summary>
+    /// 扣繳稅額 (B6): whole dollars, 尾數不滿 1 元無條件捨去 (the withholding guides of the
+    /// 國稅局; 上線前複核). Never rounds up what is taken from the payee.
+    /// </summary>
+    public static decimal WithholdingTax(decimal amount, decimal rate) => decimal.Floor(amount * rate);
+
+    /// <summary>二代健保補充保費 (B6): whole dollars, 元以下四捨五入 (上線前複核).</summary>
+    public static decimal NhiSupplement(decimal amount, decimal rate) => WholeDollars(amount * rate);
 
     /// <summary>True when the amount needs no rounding to be stored as money (at most 2 decimals).</summary>
     public static bool IsMoney(decimal amount) => Money(amount) == amount;

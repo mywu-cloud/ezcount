@@ -34,6 +34,12 @@ public static class TaxParamKeys
     public const string LaborInsuranceEmployeeShare = "labor_insurance_employee_share";
     public const string NhiRate = "nhi_rate";
     public const string NhiSupplementRate = "nhi_supplement_rate";
+    public const string NhiSupplementThreshold = "nhi_supplement_threshold";
+    public const string NhiSupplementCap = "nhi_supplement_cap";
+    public const string WithholdingSalaryRate = "withholding_salary_nonfixed_rate";
+    public const string WithholdingSalaryThreshold = "withholding_salary_threshold";
+    public const string WithholdingOtherRate = "withholding_resident_rate";
+    public const string WithholdingSmallTaxExempt = "withholding_small_tax_exempt";
     public const string LaborPensionEmployerRate = "labor_pension_employer_rate";
     public const string CorporateIncomeTaxRate = "corporate_income_tax_rate";
     public const string BooksRetentionYears = "books_retention_years";

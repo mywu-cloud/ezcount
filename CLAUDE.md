@@ -164,6 +164,13 @@ docs/                             規格文件
 - 對帳單明細不計試用版筆數。由明細建立：`POST /quick-entries` 或 `POST /receipts` 帶 `bankAccountId` 與 `statementLineId`，伺服器在同一交易內檢查金額方向一致並配對（`Features/Banking/BankLinks`）。單據指定銀行帳戶時，拋轉傳票的銀行存款改記該帳戶的會計科目。
 - 前端 `features/banking/BankAccounts.tsx`；`QuickEntryCard`、`ReceiptEditor` 接受 `fromStatement` 預填，並在用到銀行時可選銀行帳戶。
 
+## 扣繳與二代健保補充保費（B6，媒體檔待規格）
+
+- 規則在 `Core.Withholding.WithholdingRules`（本國居住個人：50 非固定薪資、9A、9B、51、5A、91、92），數字全部來自法規參數（`withholding_*`、`nhi_supplement_*`、`min_wage_monthly`），由 `WithholdingEndpoints.ParamsAsync` 依給付日讀取；進位在 `RoundingRules.WithholdingTax`（無條件捨去）與 `NhiSupplement`（四捨五入）。
+- 端點 `/companies/{cid}/withholdings`：`POST /calculate`（試算，cashbook.view）、`GET`、`POST`（cashbook.create）、`DELETE /{id}`（未過帳）、`POST /{id}/void`（另需 gl.post）、`GET /summary?year`（report.view，依所得人彙總，排除作廢）。
+- 一筆扣繳付款＝`documents.doc_type = payment`（單號 `P`＋年月＋4 碼，計 1 筆；`subtotal` 給付總額、`tax` 代扣合計、`total` 實付）＋`withholdings` 一列＋一張付款傳票（借 費用、貸 代扣所得稅／代扣二代健保補充保費／現金或銀行存款）。所得人身分證號加密，畫面與稽核日誌只有遮罩。
+- 年度扣繳媒體檔尚未實作：需要財政部「綜合所得稅資料電子申報作業要點」原文放進 `docs/specs/` 後再做。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

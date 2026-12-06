@@ -56,6 +56,8 @@ public static class BankLinks
     public static decimal? SignedBankAmount(Document d) => d.DocType switch
     {
         DocumentType.Receipt => d.PaymentMethod == PaymentMethod.Bank ? d.Total : null,
+        // 付款並扣繳: the net amount (gross less what was withheld) leaves the bank.
+        DocumentType.Payment => d.PaymentMethod == PaymentMethod.Bank ? -d.Total : null,
         DocumentType.QuickEntry => d.QuickKind switch
         {
             QuickEntryKind.Income when d.PaymentMethod == PaymentMethod.Bank => d.Total,

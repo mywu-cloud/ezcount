@@ -8,7 +8,7 @@ namespace LittleLedger.Core.TaxParams;
 /// </summary>
 public static class BuiltInTaxParams
 {
-    public const string PackageId = "builtin-2026.12";
+    public const string PackageId = "builtin-2026.12.2";
     public static readonly DateTimeOffset IssuedAt = new(2026, 12, 5, 0, 0, 0, TimeSpan.FromHours(8));
 
     private static readonly DateOnly Y2025 = new(2025, 1, 1);
@@ -36,6 +36,13 @@ public static class BuiltInTaxParams
         D(TaxParamKeys.LaborInsuranceEmployeeShare, 0.20m, Y2025, null, $"{Mol}：勞保費勞工負擔 20%（上線前複核）"),
         D(TaxParamKeys.NhiRate, 0.0517m, Y2025, null, $"{Nhia}：全民健康保險費率 5.17%（上線前複核）"),
         D(TaxParamKeys.NhiSupplementRate, 0.0211m, Y2025, null, $"{Nhia}：二代健保補充保險費率 2.11%（上線前複核）"),
+        D(TaxParamKeys.NhiSupplementThreshold, 20000m, Y2025, null, $"{Nhia}：執行業務、租金、利息、股利單次給付達 20,000 元扣補充保費"),
+        D(TaxParamKeys.NhiSupplementCap, 10000000m, Y2025, null, $"{Nhia}：補充保費單次給付上限 1,000 萬元"),
+        D(TaxParamKeys.WithholdingSalaryRate, 0.05m, Y2025, null, $"{Mof}：兼職所得及非每月給付之薪資按給付額扣取 5%"),
+        D(TaxParamKeys.WithholdingSalaryThreshold, 88501m, Y2025, new DateOnly(2025, 12, 31), $"{Mof}：114 年度薪資所得扣繳稅額表無配偶及受扶養親屬者起扣標準"),
+        D(TaxParamKeys.WithholdingSalaryThreshold, 90501m, Y2026, null, $"{Mof}：115 年度薪資所得扣繳稅額表無配偶及受扶養親屬者起扣標準"),
+        D(TaxParamKeys.WithholdingOtherRate, 0.10m, Y2025, null, $"{Mof}：居住者執行業務、租賃、利息、競賽獎金扣繳率 10%"),
+        D(TaxParamKeys.WithholdingSmallTaxExempt, 2000m, Y2025, null, $"{Mof}：所得稅扣繳辦法－每次應扣繳稅額不超過 2,000 元免予扣繳"),
         D(TaxParamKeys.LaborPensionEmployerRate, 0.06m, Y2025, null, $"{Mol}：勞工退休金雇主提繳率不低於 6%"),
         D(TaxParamKeys.CorporateIncomeTaxRate, 0.20m, Y2025, null, $"{Mof}：營利事業所得稅稅率 20%"),
         D(TaxParamKeys.BooksRetentionYears, 10m, Y2025, null, "商業會計法：帳簿保存年限（上線前複核）"),

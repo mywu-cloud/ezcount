@@ -7,6 +7,8 @@ public enum DocumentType
 {
     QuickEntry,
     Receipt,
+    /// <summary>付款並扣繳 (B6): a payment to an individual with income tax and NHI withheld.</summary>
+    Payment,
 }
 
 /// <summary>
@@ -94,4 +96,29 @@ public sealed class Attachment
     public byte[] Content { get; set; } = [];
     public Guid UploadedBy { get; set; }
     public DateTimeOffset UploadedAt { get; set; }
+}
+
+/// <summary>
+/// withholdings 扣繳紀錄 (03-data-model.md), one per payment document. The payee's ID number is
+/// field-encrypted; a masked copy is kept for lists.
+/// </summary>
+public sealed class Withholding
+{
+    public Guid Id { get; set; }
+    public Guid DocumentId { get; set; }
+    public LittleLedger.Core.Withholding.IncomeType IncomeType { get; set; }
+    public string PayeeName { get; set; } = "";
+    public string PayeeIdEnc { get; set; } = "";
+    public string PayeeIdMasked { get; set; } = "";
+    public string PayeeAddress { get; set; } = "";
+    public DateOnly PayDate { get; set; }
+    /// <summary>所得所屬期間, YYYY-MM.</summary>
+    public string PeriodFrom { get; set; } = "";
+    public string PeriodTo { get; set; } = "";
+    public decimal GrossAmount { get; set; }
+    public decimal WithholdingTax { get; set; }
+    public decimal NhiSupplement { get; set; }
+    public bool NhiExempt { get; set; }
+    /// <summary>9A 業別、51 房屋稅籍編號 etc. (media-file field 11), free text until the media file is built.</summary>
+    public string? DetailCode { get; set; }
 }

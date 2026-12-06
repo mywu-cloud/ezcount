@@ -8,6 +8,7 @@ import { JournalEditor } from "../features/journal/JournalEditor";
 import { JournalList } from "../features/journal/JournalList";
 import { QuickEntryCard } from "../features/quick/QuickEntryCard";
 import { BankAccounts } from "../features/banking/BankAccounts";
+import { WithholdingPage } from "../features/withholding/WithholdingPage";
 import { AgingReport } from "../features/receivables/AgingReport";
 import { CustomerList } from "../features/receivables/CustomerList";
 import { ReceiptEditor } from "../features/receivables/ReceiptEditor";
@@ -28,7 +29,8 @@ type View =
   | { kind: "receipts" }
   | { kind: "receipt-edit"; id: string | null; from?: FromStatement }
   | { kind: "aging" }
-  | { kind: "bank" };
+  | { kind: "bank" }
+  | { kind: "withholding" };
 
 const MENU: { label: string; view: View; active: View["kind"][] }[] = [
   { label: "首頁", view: { kind: "home" }, active: ["home"] },
@@ -38,6 +40,7 @@ const MENU: { label: string; view: View; active: View["kind"][] }[] = [
   { label: "收款單", view: { kind: "receipts" }, active: ["receipts", "receipt-edit"] },
   { label: "應收帳齡", view: { kind: "aging" }, active: ["aging"] },
   { label: "銀行對帳", view: { kind: "bank" }, active: ["bank"] },
+  { label: "扣繳與補充保費", view: { kind: "withholding" }, active: ["withholding"] },
 ];
 
 interface Props {
@@ -137,6 +140,7 @@ export function AppShell({ company, onSignOut }: Props) {
           />
         )}
         {view.kind === "aging" && <AgingReport companyId={company.id} />}
+        {view.kind === "withholding" && <WithholdingPage companyId={company.id} />}
         {view.kind === "bank" && (
           <BankAccounts
             companyId={company.id}

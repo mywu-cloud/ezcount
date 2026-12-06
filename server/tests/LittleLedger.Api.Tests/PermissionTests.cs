@@ -99,6 +99,12 @@ public class PermissionTests : IAsyncLifetime
         { "POST", "/api/v1/companies/{cid:guid}/bank-accounts/{id:guid}/match" },
         { "POST", "/api/v1/companies/{cid:guid}/bank-accounts/{id:guid}/statement-lines/{lid:guid}/match" },
         { "DELETE", "/api/v1/companies/{cid:guid}/bank-accounts/{id:guid}/statement-lines/{lid:guid}/match" },
+        { "POST", "/api/v1/companies/{cid:guid}/withholdings/calculate" },
+        { "GET", "/api/v1/companies/{cid:guid}/withholdings" },
+        { "POST", "/api/v1/companies/{cid:guid}/withholdings" },
+        { "DELETE", "/api/v1/companies/{cid:guid}/withholdings/{id:guid}" },
+        { "POST", "/api/v1/companies/{cid:guid}/withholdings/{id:guid}/void" },
+        { "GET", "/api/v1/companies/{cid:guid}/withholdings/summary" },
         { "GET", "/api/v1/companies/{cid:guid}/partners" },
         { "POST", "/api/v1/companies/{cid:guid}/partners" },
         { "PUT", "/api/v1/companies/{cid:guid}/partners/{id:guid}" },
@@ -164,12 +170,14 @@ public class PermissionTests : IAsyncLifetime
     {
         var requirement = ApiEndpoints().Single(e => Key(e) == $"{method} {template}").Metadata.GetMetadata<PermissionRequirement>()!;
         // 會計人員 lacks system permissions; 業務／門市 lacks general-ledger and cashbook permissions.
-        var isLedger = requirement.Module is Modules.GeneralLedger or Modules.Cashbook or Modules.Sales;
-        // 人資 has no sales permissions at all (會計人員 may view sales).
+        var isLedger = requirement.Module is Modules.GeneralLedger or Modules.Cashbook or Modules.Sales or Modules.Report;
+        // 人資 has no sales permissions at all (會計人員 may view sales); every built-in role may view
+        // reports, so report endpoints are checked with a custom role that has no permissions.
         var role = requirement.Module switch
         {
             Modules.GeneralLedger or Modules.Cashbook => BuiltInRoles.SalesId,
             Modules.Sales => BuiltInRoles.HumanResourcesId,
+            Modules.Report => (await _admin.PostOkAsync("/api/v1/roles", new { name = "無權限", permissions = Array.Empty<object>() })).GetProperty("id").GetGuid(),
             _ => BuiltInRoles.AccountantId,
         };
         var (clerkId, clerk) = await SignedInUserAsync("clerk", role);

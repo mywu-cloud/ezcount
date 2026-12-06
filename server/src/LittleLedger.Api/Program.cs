@@ -3,6 +3,7 @@ using LittleLedger.Api.Features.Accounts;
 using LittleLedger.Api.Features.Audit;
 using LittleLedger.Api.Features.Backups;
 using LittleLedger.Api.Features.Banking;
+using LittleLedger.Api.Features.Withholdings;
 using LittleLedger.Api.Features.Journal;
 using LittleLedger.Api.Features.QuickEntries;
 using LittleLedger.Api.Features.Partners;
@@ -78,6 +79,7 @@ app.MapQuickEntryEndpoints();
 app.MapPartnerEndpoints();
 app.MapReceiptEndpoints();
 app.MapBankEndpoints();
+app.MapWithholdingEndpoints();
 app.MapTrialEndpoints();
 app.MapHub<NotifyHub>(NotifyHub.Path);
 
