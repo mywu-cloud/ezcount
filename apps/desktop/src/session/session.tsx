@@ -44,11 +44,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return await request<T>(path, { ...options, token: current?.access });
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 401 || !current) throw error;
+        // A reply to a request sent before signing out (or before someone else signed in) must not
+        // touch the session that is current now.
+        if (tokens.current !== current) throw error;
         try {
           const { data } = await request<SignedIn>("/auth/refresh", { body: { refreshToken: current.refresh } });
+          if (tokens.current !== current) throw error;
           signIn(data);
         } catch {
-          clear();
+          if (tokens.current === current) clear();
           throw error;
         }
         return request<T>(path, { ...options, token: tokens.current?.access });
