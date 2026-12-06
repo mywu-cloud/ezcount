@@ -30,9 +30,9 @@ test("只用鍵盤完成一張 3 列傳票並送出", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "新增傳票" })).toBeVisible();
 
   // Starts on the entry type (支出); Enter walks the header.
-  expect(await focused(page)).toBe("type");
+  await expect.poll(() => focused(page)).toBe("type");
   await page.keyboard.press("Enter");
-  expect(await focused(page)).toBe("date");
+  await expect.poll(() => focused(page)).toBe("date");
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("1151205");
   await page.keyboard.press("Enter");
@@ -40,18 +40,18 @@ test("只用鍵盤完成一張 3 列傳票並送出", async ({ page }) => {
   await page.keyboard.press("Enter");
 
   // Row 1: account by code, ↓ in the list, Enter confirms and moves on.
-  expect(await focused(page)).toBe("acct-0");
+  await expect.poll(() => focused(page)).toBe("acct-0");
   await page.keyboard.type("625");
   await expect(page.getByRole("listbox")).toBeVisible();
   await page.keyboard.press("ArrowDown"); // 6251 → 6252
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("第 1 列科目")).toHaveValue("6252 租金支出");
-  expect(await focused(page)).toBe("memo-0");
+  await expect.poll(() => focused(page)).toBe("memo-0");
   await page.keyboard.type("12 月房租");
   await page.keyboard.press("Enter");
   await page.keyboard.type("25000");
   await page.keyboard.press("Enter"); // debit filled → skips credit
-  expect(await focused(page)).toBe("acct-1");
+  await expect.poll(() => focused(page)).toBe("acct-1");
 
   // Row 2: F3 copies row 1, then change the account and the amount.
   await page.keyboard.press("F3");
@@ -67,7 +67,7 @@ test("只用鍵盤完成一張 3 列傳票並送出", async ({ page }) => {
   await page.keyboard.press("Enter");
 
   // Row 3: cash, then Ctrl+B balances it on the credit side.
-  expect(await focused(page)).toBe("acct-2");
+  await expect.poll(() => focused(page)).toBe("acct-2");
   await page.keyboard.type("1111");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter"); // memo
