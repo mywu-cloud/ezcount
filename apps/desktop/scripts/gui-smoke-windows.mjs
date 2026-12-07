@@ -49,6 +49,8 @@ for (let i = 0; i < 60 && !page; i++) {
 }
 if (!page) await fail(`no page in the app window (contexts: ${browser.contexts().length})`);
 console.log(`✓ app window open (${await page.title()})`);
+const consoleLines = [];
+page.on("console", (m) => consoleLines.push(`[${m.type()}] ${m.text()}`));
 
 try {
   await page.getByLabel(/^帳號/).fill("upgrade", { timeout: 60_000 });
@@ -59,6 +61,7 @@ try {
   console.log("✓ logged in through the sidecar; status bar 已連線 and live updates on");
 } catch (err) {
   await page.screenshot({ path: "gui-smoke-failure.png" }).catch(() => undefined);
+  console.error(consoleLines.join("\n"));
   await fail(`UI check failed: ${err.message}`);
 }
 await browser.close();
