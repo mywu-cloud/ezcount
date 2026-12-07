@@ -322,6 +322,7 @@ export function AppShell({ company, onSignOut }: Props) {
         <span>帳套：{company.shortName}</span>
         <span>會計期間：{period}</span>
         {taxVersion && <span>法規參數：{taxVersion}</span>}
+        {api.state === "online" && <span>版本 {api.health.version}</span>}
         <TrialIndicator status={trial} onUpgrade={() => setUpgradeOpen(true)} />
       </footer>
       <div className="visually-hidden" role="status" aria-live="polite">{toast ?? ""}</div>

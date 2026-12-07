@@ -48,6 +48,7 @@ docs/                             規格文件
 - 端到端測試：`pnpm --dir apps/desktop exec playwright install chromium` 後 `pnpm --dir apps/desktop e2e`（自動以空資料夾啟動 API 與 Vite；本機沒有內建 Chromium 時可設 `PW_CHANNEL=chrome` 改用已安裝的 Chrome）
 - 瀏覽器開發：API 用 `dotnet run` 啟動後，`VITE_API_URL= pnpm --dir apps/desktop dev`（空字串表示同源，由 Vite 代理 `/api`、`/hubs`；目標用 `LL_API_PROXY` 指定，預設 `http://127.0.0.1:5012`）
 - 設計 tokens：改 `design/tokens.json` 後執行 `pnpm --dir apps/desktop tokens` 重新產生 `src/styles/tokens.css`（CI 會檢查）
+- 版本號：`node tools/version.mjs set x.y.z`（桌面、Rust、API 共 5 個檔案），`check` 在 CI 檢查一致
 - 桌面打包：`pnpm --dir apps/desktop tauri build`；CI 的 `Package` 工作流程（手動觸發或推 `v*` 標籤）產出 MSI／DMG，有簽章 secrets 才簽章與公證（清單見 `.github/workflows/package.yml` 開頭）
 
 ## 單機模式 sidecar 協定
@@ -218,6 +219,12 @@ docs/                             規格文件
 - 開啟時機都在 `AppShell`：狀態列「升級」、`setView` 遇到試用版已滿且 `isNewRecord(view)`、`TRIAL_LIMIT_EVENT`（`api/http.ts` 收到 402 `TRIAL_LIMIT_REACHED` 時發出）。新增會建立記錄的畫面時，要讓 `isNewRecord` 認得它。
 - 筆數一律經 `updateTrial` 更新（API 與 SignalR 都是），16–19 筆增加時顯示 `trialToast` 輕提示。
 - 端到端：`trial-limit` 專案最後跑（會填滿 20 筆並升級）；`playwright.config.ts` 每次產生一組臨時授權金鑰，公鑰經 `Licensing__DevelopmentPublicKey` 給 API。
+
+## 封閉測試與安裝驗證（B11）
+
+- 手冊在 `docs/08-closed-beta.md`（取得安裝檔、檢查清單、回報方式、發版步驟）。
+- `Package` 工作流程：建置要發佈的安裝檔後，另以下一個修訂版號再建一次做升級測試；腳本在 `apps/desktop/scripts/`：`upgrade-check.mjs seed|verify`（資料跨版本）、`gui-smoke-windows.mjs`（Playwright 經 WebView2 DevTools）、`gui-smoke-macos.sh`。上傳的 artifact 是第一次建置的安裝檔。
+- 改了登入、狀態列（`已連線`、`data-live`）或 sidecar 協定時，記得一併看這些腳本。
 
 ## 測試要求
 

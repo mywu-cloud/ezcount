@@ -96,42 +96,120 @@ jobs:
           echo "KEYCHAIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
 
       # ---------- Build ----------
+      - name: Version check
+        run: node tools/version.mjs check
+
       - name: tauri build
         shell: bash
         working-directory: apps/desktop
         run: pnpm tauri build --bundles ${{ matrix.bundle }} ${TAURI_EXTRA_ARGS:-}
 
-      # ---------- Install smoke test ----------
-      - name: Install MSI and check the installed API
+      # The installer to ship is this one; keep it aside before the upgrade test builds a newer one.
+      - name: Keep the release installer
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          cp apps/desktop/src-tauri/target/release/bundle/${{ matrix.bundle }}/*.${{ matrix.bundle }} "$RUNNER_TEMP/release/"
+          ls -l "$RUNNER_TEMP/release"
+
+      # ---------- Upgrade test (B11): same app with the next patch version ----------
+      - name: Build the next version for the upgrade test
+        shell: bash
+        run: |
+          current=$(node tools/version.mjs get)
+          next=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);console.log(`${a}.${b}.${c+1}`)' "$current")
+          echo "LL_VERSION=$current" >> "$GITHUB_ENV"
+          echo "LL_NEXT_VERSION=$next" >> "$GITHUB_ENV"
+          node tools/version.mjs set "$next"
+          mkdir -p "$RUNNER_TEMP/next"
+          cd apps/desktop
+          pnpm tauri build --bundles ${{ matrix.bundle }} ${TAURI_EXTRA_ARGS:-}
+          cp src-tauri/target/release/bundle/${{ matrix.bundle }}/*_${next}_*.${{ matrix.bundle }} "$RUNNER_TEMP/next/"
+          ls -l "$RUNNER_TEMP/next"
+
+      - name: "Windows: install, upgrade, GUI smoke"
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $msi = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/msi/*.msi | Select-Object -First 1
-          $log = Join-Path $env:RUNNER_TEMP "msi.log"
-          $p = Start-Process msiexec.exe -ArgumentList "/i `"$($msi.FullName)`" /qn /l*v `"$log`"" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Get-Content $log -Tail 50; exit $p.ExitCode }
-          $server = Get-ChildItem -Path "$env:ProgramFiles","$env:LOCALAPPDATA\Programs" -Recurse -Filter "littleledger-server.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $server) { Write-Error "installed sidecar not found"; exit 1 }
-          Write-Host "Installed sidecar: $($server.FullName)"
-          node apps/desktop/scripts/smoke-sidecar.mjs "$($server.FullName)"
+          $ErrorActionPreference = "Stop"
+          function Install-Msi($msi, $name) {
+            $log = Join-Path $env:RUNNER_TEMP "$name.log"
+            $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /l*v `"$log`"" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { Get-Content $log -Tail 80; throw "msiexec $name exited with $($p.ExitCode)" }
+          }
+          function Get-InstalledEntries {
+            Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*", "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*", "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue |
+              Where-Object { $_.DisplayName -eq "小帳房" }
+          }
+          function Find-Installed($file) {
+            Get-ChildItem -Path "$env:ProgramFiles", "$env:LOCALAPPDATA\Programs" -Recurse -Filter $file -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          $old = Get-ChildItem "$env:RUNNER_TEMP\release\*.msi" | Select-Object -First 1
+          $new = Get-ChildItem "$env:RUNNER_TEMP\next\*.msi" | Select-Object -First 1
+          $data = Join-Path $env:RUNNER_TEMP "ll-upgrade"
 
-      - name: Mount DMG and check the bundled API
+          Install-Msi $old.FullName "install-old"
+          $server = Find-Installed "littleledger-server.exe"
+          if (-not $server) { throw "installed sidecar not found" }
+          node apps/desktop/scripts/smoke-sidecar.mjs "$($server.FullName)"
+          if ($LASTEXITCODE -ne 0) { throw "sidecar smoke test failed" }
+          node apps/desktop/scripts/upgrade-check.mjs seed "$($server.FullName)" "$data"
+          if ($LASTEXITCODE -ne 0) { throw "seeding failed" }
+
+          Install-Msi $new.FullName "install-new"
+          $entries = @(Get-InstalledEntries)
+          $entries | Format-Table DisplayName, DisplayVersion, InstallLocation
+          if ($entries.Count -ne 1) { throw "expected one installed 小帳房 after the upgrade, found $($entries.Count)" }
+          if (-not $entries[0].DisplayVersion.StartsWith($env:LL_NEXT_VERSION)) { throw "installed version is $($entries[0].DisplayVersion), expected $env:LL_NEXT_VERSION" }
+          $server = Find-Installed "littleledger-server.exe"
+          node apps/desktop/scripts/upgrade-check.mjs verify "$($server.FullName)" "$data" "$env:LL_NEXT_VERSION"
+          if ($LASTEXITCODE -ne 0) { throw "upgrade verification failed" }
+
+          $app = Find-Installed "littleledger.exe"
+          if (-not $app) { throw "installed app not found" }
+          node apps/desktop/scripts/gui-smoke-windows.mjs "$($app.FullName)" "$data"
+          if ($LASTEXITCODE -ne 0) { throw "GUI smoke test failed" }
+
+      - name: "macOS: install, upgrade, GUI smoke"
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          dmg=$(ls apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg | head -1)
-          mnt=$(mktemp -d)
-          hdiutil attach "$dmg" -mountpoint "$mnt" -nobrowse -readonly
-          app=$(ls -d "$mnt"/*.app | head -1)
-          echo "App bundle: $app"
-          node apps/desktop/scripts/smoke-sidecar.mjs "$app/Contents/MacOS/littleledger-server"
-          hdiutil detach "$mnt"
+          set -euo pipefail
+          apps="$RUNNER_TEMP/Applications"
+          data="$RUNNER_TEMP/ll-upgrade"
+          mkdir -p "$apps"
+          # Like dragging the app from the DMG into Applications (replacing the old one on upgrade).
+          install_dmg() {
+            local mnt; mnt=$(mktemp -d)
+            hdiutil attach "$1" -mountpoint "$mnt" -nobrowse -readonly >/dev/null
+            rm -rf "$apps/小帳房.app"
+            cp -R "$mnt/小帳房.app" "$apps/"
+            hdiutil detach "$mnt" >/dev/null
+          }
+          install_dmg "$(ls "$RUNNER_TEMP"/release/*.dmg | head -1)"
+          node apps/desktop/scripts/smoke-sidecar.mjs "$apps/小帳房.app/Contents/MacOS/littleledger-server"
+          node apps/desktop/scripts/upgrade-check.mjs seed "$apps/小帳房.app/Contents/MacOS/littleledger-server" "$data"
+
+          install_dmg "$(ls "$RUNNER_TEMP"/next/*.dmg | head -1)"
+          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$apps/小帳房.app/Contents/Info.plist")
+          [ "$version" = "$LL_NEXT_VERSION" ] || { echo "app version is $version, expected $LL_NEXT_VERSION"; exit 1; }
+          node apps/desktop/scripts/upgrade-check.mjs verify "$apps/小帳房.app/Contents/MacOS/littleledger-server" "$data" "$LL_NEXT_VERSION"
+          apps/desktop/scripts/gui-smoke-macos.sh "$apps/小帳房.app" "$data"
+
+      - name: Upload GUI smoke screenshot
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gui-smoke-${{ matrix.os }}
+          path: |
+            gui-smoke-failure.png
+            ${{ runner.temp }}/gui-smoke-app.log
+            ${{ runner.temp }}/*.log
+          if-no-files-found: ignore
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
           name: littleledger-${{ matrix.bundle }}
-          path: |
-            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
-            apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          path: ${{ runner.temp }}/release/*
           if-no-files-found: error

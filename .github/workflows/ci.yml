@@ -65,6 +65,9 @@ jobs:
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
 
+      - name: App version consistent
+        run: node tools/version.mjs check
+
       - name: Design tokens up to date
         working-directory: apps/desktop
         run: pnpm tokens:check

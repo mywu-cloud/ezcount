@@ -17,6 +17,7 @@
 7. [docs/06-taiwan-compliance.md](docs/06-taiwan-compliance.md)：台灣法規、稅務參數與格式驗證
 8. [docs/07-tasks-trial.md](docs/07-tasks-trial.md)：**試用版開發工作清單**（依序實作，每項有驗收條件）
 9. [docs/00-decisions.md](docs/00-decisions.md)：已定案與未定案的決策紀錄
+10. [docs/08-closed-beta.md](docs/08-closed-beta.md)：封閉測試手冊（安裝、升級、檢查清單、回報方式、發版）
 
 ## 試用版一句話規格
 
