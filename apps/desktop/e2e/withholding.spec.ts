@@ -25,16 +25,17 @@ test("付款給會計師並扣繳", async ({ page }) => {
   await page.getByLabel(/^業別代號/).selectOption("11");
   await page.getByRole("button", { name: "付款並記錄" }).click();
   await expect(page.getByText(/已記錄 P\d{10}：實付 NT\$ 26,367/)).toBeVisible();
-  const row = page.getByRole("table", { name: "扣繳紀錄" }).getByRole("row").filter({ hasText: "林會計師" });
+  const row = page.getByRole("table", { name: "扣繳紀錄" }).getByRole("row").filter({ hasText: "林會計師" }).first();
   await expect(row).toContainText("A12****789");
   await expect(row).not.toContainText("A123456789");
   await expect(row).toContainText("9A");
 
-  // Year-end media file: the wizard company has no address yet, so the problems are listed instead of a broken file.
+  // Year-end media file: the wizard company's address is longer than the 26 characters the file allows,
+  // so the problems are listed instead of a broken file.
   const media = page.getByRole("form", { name: "年度扣繳媒體檔" });
   await media.getByLabel(/^稽徵機關/).selectOption("E02");
   await media.getByLabel(/^聯絡人/).fill("陳會計");
   await media.getByLabel(/^聯絡電話/).fill("07-1234567");
   await media.getByRole("button", { name: "下載媒體檔" }).click();
-  await expect(media).toContainText("公司地址");
+  await expect(media).toContainText("申報單位地址最多 26 個字");
 });
