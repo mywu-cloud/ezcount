@@ -186,6 +186,7 @@ docs/                             規格文件
 - 端點 `GET /companies/{cid}/reports/{name}`：`trial-balance`、`balance-sheet`、`income-statement`、`general-ledger`、`subsidiary-ledger`、`ar-aging`；參數 `from`、`to`（預設本會計年度到今天）、`compare`（`previous_period`／`previous_year`）、`dept`、`accountId`（可給上層科目）、`partnerId`、`includeZero`、`format`（`json`／`pdf`／`xlsx`）。json 需 report.view，pdf、xlsx 另需 report.export 並寫稽核日誌 `export`。
 - 報表邏輯全部在 `Core.Reports.ReportBuilder`（純函式，輸入科目與已過帳分錄列），輸出統一的 `ReportDocument`（欄位、列、儲存格、`balanced`、展開目標 `accountId`／`entryId`／`partnerId`／`drillFrom`／`drillTo`）。不要在 SQL 裡加總金額。
 - PDF（`ReportPdf`，QuestPDF，啟動時設定 Community 授權與系統字型）與 Excel（`ReportExcel`，ClosedXML）都只吃 `ReportDocument`，所以三種格式數字一致；格式規則在 `ReportFormat`（千分位、負數括號、有角分才顯示 2 位小數）。
+- 試用版 PDF 的浮水印（T4）：`ReportPdf.Render` 的 `watermark` 參數，端點依 `IEditionProvider` 為 Trial 時傳 `ReportPdf.TrialWatermark`，畫在頁尾上方；測試用 PdfPig 讀回文字（先做 NFKC，字型會把「小」對成康熙部首）。
 - 應收帳齡的計算在 `ReceiptEndpoints.AgingRowsAsync`，`/receivables/aging` 與報表共用。
 - 前端 `features/reports/`：`ReportsPage`（左側報表、條件列、仿紙本預覽、匯出）、`model.ts`（網址、格式、展開）；查詢條件存在 `AppShell` 的 view，從傳票返回時保留。下載用 `lib/download.ts`。
 

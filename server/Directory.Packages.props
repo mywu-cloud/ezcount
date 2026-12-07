@@ -13,6 +13,8 @@
     <!-- Reports (02-architecture.md): PDF and Excel output. QuestPDF Community licence, see docs/00-decisions.md. -->
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
+    <!-- Tests only: reads text back out of report PDFs (T4 watermark). -->
+    <PackageVersion Include="PdfPig" Version="0.1.16" />
   </ItemGroup>
   <ItemGroup>
     <!-- Tests -->

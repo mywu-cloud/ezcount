@@ -222,4 +222,37 @@ public class ReportTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.BadRequest, (await _admin.GetAsync(C("/dashboard?month=2026-13"))).StatusCode);
     }
+
+    // ---------- T4 試用版浮水印（驗收 10）----------
+
+    private async Task<string> PdfTextAsync(string query)
+    {
+        var r = await _admin.GetAsync(C($"/reports/{query}&format=pdf"));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(await r.Content.ReadAsByteArrayAsync());
+        // NFKC: the font's ToUnicode table maps some characters to Kangxi radicals (⼩ for 小).
+        return string.Join("\n", pdf.GetPages().Select(p => string.Concat(p.GetWords().Select(w => w.Text))))
+            .Normalize(System.Text.NormalizationForm.FormKC);
+    }
+
+    [Fact]
+    public async Task Criterion10_trial_pdfs_carry_the_watermark_and_licensed_ones_do_not()
+    {
+        // A ledger long enough for two pages: the mark is on every page (made as a licensed edition,
+        // since 60 entries are more than the trial allows; then back to the trial).
+        _factory.Edition = LittleLedger.Core.Domain.Edition.Business;
+        for (var i = 0; i < 60; i++)
+            await PostedAsync("2026-07-01", "payment", ("6252", "10.00", null, null), ("1111", null, "10.00", null));
+        _factory.Edition = LittleLedger.Core.Domain.Edition.Trial;
+        var trial = await PdfTextAsync($"subsidiary-ledger?from=2026-01-01&to=2026-12-31&accountId={_acct["1111"]}");
+        var pages = trial.Split('\n');
+        Assert.True(pages.Length >= 2, $"expected several pages, got {pages.Length}");
+        Assert.All(pages, p => Assert.Contains("小帳房試用版", p));
+        Assert.Contains("現金", trial); // the report itself is still there
+
+        _factory.Edition = LittleLedger.Core.Domain.Edition.Business;
+        var licensed = await PdfTextAsync("trial-balance?from=2026-01-01&to=2026-12-31");
+        Assert.DoesNotContain("試用版", licensed);
+        Assert.Contains("試算表", licensed);
+    }
 }

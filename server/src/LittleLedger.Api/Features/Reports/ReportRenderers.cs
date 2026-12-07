@@ -51,7 +51,10 @@ internal static class ReportPdf
     /// <summary>False when none of <see cref="Fonts"/> is installed: the PDF would come out as empty boxes.</summary>
     public static bool HasChineseFont => Available.Value.Length > 0;
 
-    public static byte[] Render(ReportDocument d, DateTimeOffset printedAt)
+    /// <summary>試用版 PDF 浮水印 (T4, 01-product-and-trial.md 驗收 10); licensed editions get none.</summary>
+    public const string TrialWatermark = "小帳房 試用版";
+
+    public static byte[] Render(ReportDocument d, DateTimeOffset printedAt, string? watermark = null)
     {
         var cents = ReportFormat.HasCents(d);
         var printed = $"列印時間 {ReportBuilder.Roc(DateOnly.FromDateTime(printedAt.DateTime))} {printedAt:HH:mm}";
@@ -113,17 +116,24 @@ internal static class ReportPdf
                 }
             });
 
-            page.Footer().Row(r =>
+            // Footer; in the trial, the watermark sits in the bottom-right corner above it, in the margin,
+            // so it never covers a figure.
+            page.Footer().Column(col =>
             {
-                r.RelativeItem().Text(printed).FontSize(8);
-                r.RelativeItem().AlignRight().Text(t =>
+                if (watermark is not null)
+                    col.Item().AlignRight().Text(watermark).FontSize(16).Bold().FontColor(Colors.Grey.Medium);
+                col.Item().Row(r =>
                 {
-                    t.DefaultTextStyle(s => s.FontSize(8));
-                    t.Span("第 ");
-                    t.CurrentPageNumber();
-                    t.Span(" 頁，共 ");
-                    t.TotalPages();
-                    t.Span(" 頁");
+                    r.RelativeItem().Text(printed).FontSize(8);
+                    r.RelativeItem().AlignRight().Text(t =>
+                    {
+                        t.DefaultTextStyle(s => s.FontSize(8));
+                        t.Span("第 ");
+                        t.CurrentPageNumber();
+                        t.Span(" 頁，共 ");
+                        t.TotalPages();
+                        t.Span(" 頁");
+                    });
                 });
             });
         })).GeneratePdf();

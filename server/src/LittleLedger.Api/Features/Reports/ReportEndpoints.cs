@@ -41,6 +41,7 @@ public static class ReportEndpoints
     private static async Task<IResult> GetAsync(
         Guid cid, string name, DateOnly? from, DateOnly? to, string? compare, Guid? dept, string? format, Guid? accountId, Guid? partnerId,
         bool? includeZero, ClaimsPrincipal principal, SystemDbContext db, CompanyBooks books, PermissionService permissions, AuditWriter audit,
+        IEditionProvider editions,
         TimeProvider clock, CancellationToken ct)
     {
         var v = new Validator();
@@ -90,7 +91,8 @@ public static class ReportEndpoints
             throw new ApiException(StatusCodes.Status422UnprocessableEntity, "REPORT_FONT_MISSING", "找不到中文字型",
                 "這台電腦沒有可用的繁體中文字型（微軟正黑體、蘋方或 Noto Sans CJK TC），無法產生 PDF。請安裝其中一種字型，或改用匯出 Excel。");
         var bytes = output == "pdf"
-            ? ReportPdf.Render(document, TimeZoneInfo.ConvertTime(now, Core.Backup.BackupPolicy.Taipei))
+            ? ReportPdf.Render(document, TimeZoneInfo.ConvertTime(now, Core.Backup.BackupPolicy.Taipei),
+                await editions.GetCurrentEditionAsync(ct) == Edition.Trial ? ReportPdf.TrialWatermark : null)
             : ReportExcel.Render(document);
         await db.InWriteTransactionAsync(async () =>
         {
