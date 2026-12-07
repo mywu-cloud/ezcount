@@ -41,8 +41,13 @@ for (let i = 0; i < 60 && !browser; i++) {
   browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`).catch(() => undefined);
 }
 if (!browser) await fail("WebView2 DevTools endpoint did not come up within 60 s");
-const page = browser.contexts()[0]?.pages()[0];
-if (!page) await fail("no page in the app window");
+// The window's page can show up a moment after the DevTools connection.
+let page;
+for (let i = 0; i < 60 && !page; i++) {
+  page = browser.contexts().flatMap((c) => c.pages()).find((p) => !p.url().startsWith("devtools:"));
+  if (!page) await sleep(500);
+}
+if (!page) await fail(`no page in the app window (contexts: ${browser.contexts().length})`);
 console.log(`✓ app window open (${await page.title()})`);
 
 try {
