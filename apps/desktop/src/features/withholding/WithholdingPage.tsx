@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../api/http";
-import type { BankAccount, IncomeType, PaymentMethod, Withholding, WithholdingCalculation, WithholdingSummary } from "../../api/types";
-import { formatNtd } from "../../lib/money";
+import type {
+  BankAccount, Company, IncomeType, MediaProblem, PaymentMethod, SlipIssueMethod, Withholding, WithholdingCalculation, WithholdingCodes, WithholdingSummary,
+} from "../../api/types";
+import { saveBlob } from "../../lib/download";
+import { formatNtd, subtract } from "../../lib/money";
 import { formatRoc, parseDateInput } from "../../lib/rocDate";
 import { useSession } from "../../session/session";
 import { Notice, SelectField, TextField } from "../../ui/Form";
@@ -9,6 +12,7 @@ import { STATUS_NAMES } from "../journal/model";
 import "../journal/journal.css";
 import "../quick/quick.css";
 import "../receivables/receivables.css";
+import { checkDetailCode, detailField, ISSUE_METHODS, mediaFileName } from "./model";
 
 const TYPES: { value: IncomeType; label: string }[] = [
   { value: "professional", label: "9A 執行業務報酬（律師、會計師、設計師等）" },
@@ -19,13 +23,6 @@ const TYPES: { value: IncomeType; label: string }[] = [
   { value: "prize", label: "91 競賽獎金" },
   { value: "other", label: "92 其他所得" },
 ];
-
-const DETAIL_HINT: Partial<Record<IncomeType, string>> = {
-  professional: "執行業務業別代號（2 碼），申報扣繳憑單時需要。",
-  royalty: "必要費用別代號（2 碼）。",
-  rent: "房屋稅籍編號（12 碼）。",
-  other: "其他所得給付項目代號（2 碼）。",
-};
 
 const describe = (err: unknown) => (err instanceof ApiError ? `${err.title}：${err.detail}` : String(err));
 const todayRoc = () => {
@@ -73,6 +70,11 @@ export function WithholdingPage({ companyId }: { companyId: string }) {
   const [summary, setSummary] = useState<WithholdingSummary | null>(null);
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
   const [voiding, setVoiding] = useState<{ id: string; reason: string } | null>(null);
+  const [codes, setCodes] = useState<WithholdingCodes | null>(null);
+  const [company, setCompany] = useState<Company | null>(null);
+  const [filing, setFiling] = useState<{ id: string; detailCode: string; payeeAddress: string; error?: string } | null>(null);
+  const [media, setMedia] = useState({ taxOfficeCode: "", unitTaxRegNo: "", contactName: "", contactPhone: "", contactEmail: "", issueMethod: "electronic" as SlipIssueMethod });
+  const [mediaProblems, setMediaProblems] = useState<MediaProblem[]>([]);
 
   const load = useCallback(() => {
     call<Withholding[]>(`${base}?year=${year}`).then(({ data }) => setList(data), (err) => setMessage({ tone: "danger", text: describe(err) }));
@@ -81,6 +83,8 @@ export function WithholdingPage({ companyId }: { companyId: string }) {
   useEffect(() => load(), [load]);
   useEffect(() => {
     call<BankAccount[]>(`/companies/${companyId}/bank-accounts`).then(({ data }) => setBankAccounts(data), () => undefined);
+    call<WithholdingCodes>(`/companies/${companyId}/withholdings/codes`).then(({ data }) => setCodes(data), () => undefined);
+    call<Company>(`/companies/${companyId}`).then(({ data }) => setCompany(data), () => undefined);
   }, [call, companyId]);
 
   // Live preview from the server: the legal numbers live there (CLAUDE.md rule 7).
@@ -124,6 +128,8 @@ export function WithholdingPage({ companyId }: { companyId: string }) {
     if (!form.payeeAddress.trim()) e.payeeAddress = "請輸入所得人地址（戶籍地址），申報扣繳憑單時需要。";
     if (!iso) e.payDate = "給付日期格式不正確，例如 115/12/05。";
     if (!/^\d+$/.test(gross) || gross === "0") e.gross = "請輸入給付總額（整數元）。";
+    const detail = checkDetailCode(form.incomeType, form.detailCode, codes);
+    if (detail) e.detailCode = detail;
     setErrors(e);
     if (Object.keys(e).length) return;
     setBusy(true);
@@ -131,7 +137,7 @@ export function WithholdingPage({ companyId }: { companyId: string }) {
       const { data } = await call<Withholding>(base, {
         body: {
           incomeType: form.incomeType, payeeName: form.payeeName.trim(), payeeId: form.payeeId.trim(), payeeAddress: form.payeeAddress.trim(),
-          payDate: iso, gross, nhiExempt: form.nhiExempt, detailCode: form.detailCode.trim() || null, paymentMethod: form.method,
+          payDate: iso, gross, nhiExempt: form.nhiExempt, detailCode: form.detailCode.trim().toUpperCase() || null, paymentMethod: form.method,
           bankAccountId: form.method === "bank" && form.bankAccountId ? form.bankAccountId : null, note: form.note.trim() || null,
         },
       });
@@ -166,6 +172,45 @@ export function WithholdingPage({ companyId }: { companyId: string }) {
     }
   };
 
+  const saveFiling = async (w: Withholding) => {
+    if (!filing) return;
+    const problem = checkDetailCode(w.incomeType, filing.detailCode, codes) ?? (filing.payeeAddress.trim() ? undefined : "請輸入所得人地址。");
+    if (problem) {
+      setFiling({ ...filing, error: problem });
+      return;
+    }
+    try {
+      await call(`${base}/${w.id}/filing-info`, {
+        method: "PUT", ifMatch: `"${w.version}"`,
+        body: { detailCode: filing.detailCode.trim().toUpperCase() || null, payeeAddress: filing.payeeAddress.trim() },
+      });
+      setFiling(null);
+      setMessage({ tone: "success", text: `已更新 ${w.docNo} 的申報資料。` });
+      load();
+    } catch (err) {
+      setFiling({ ...filing, error: err instanceof ApiError ? (Object.values(err.fieldErrors)[0]?.[0] ?? describe(err)) : describe(err) });
+    }
+  };
+
+  const downloadMedia = async () => {
+    setMediaProblems([]);
+    try {
+      const { data } = await call<Blob>(`${base}/media-file`, {
+        asBlob: true,
+        body: {
+          year, taxOfficeCode: media.taxOfficeCode, unitTaxRegNo: media.unitTaxRegNo.trim() || null, contactName: media.contactName.trim(),
+          contactPhone: media.contactPhone.trim(), contactEmail: media.contactEmail.trim() || null, issueMethod: media.issueMethod,
+        },
+      });
+      saveBlob(data, mediaFileName(company?.taxId ?? "00000000", year));
+      setMessage({ tone: "success", text: `已產生 ${year - 1911} 年度扣繳媒體檔。請到財政部「各類所得憑單資料電子申報系統」檢核後再上傳申報。` });
+    } catch (err) {
+      const problems = err instanceof ApiError ? (err.extra.problems as MediaProblem[] | undefined) : undefined;
+      if (problems?.length) setMediaProblems(problems);
+      else setMessage({ tone: "danger", text: describe(err) });
+    }
+  };
+
   const remove = async (w: Withholding) => {
     try {
       await call(`${base}/${w.id}`, { method: "DELETE", ifMatch: `"${w.version}"` });
@@ -184,16 +229,23 @@ export function WithholdingPage({ companyId }: { companyId: string }) {
 
       <div className="ar-body">
         <form className="card ar-form" noValidate aria-label="付款並扣繳" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-          <SelectField label="所得類別" value={form.incomeType} onValueChange={(v) => setForm({ ...form, incomeType: v as IncomeType })} options={TYPES} />
+          <SelectField label="所得類別" value={form.incomeType} onValueChange={(v) => setForm({ ...form, incomeType: v as IncomeType, detailCode: "" })} options={TYPES} />
           <div className="ar-grid">
             <TextField label="所得人姓名" value={form.payeeName} onValueChange={set("payeeName")} error={errors.payeeName} required />
             <TextField label="身分證統一編號" value={form.payeeId} onValueChange={(v) => set("payeeId")(v.toUpperCase())} error={errors.payeeId} maxLength={10} autoComplete="off" required hint="加密保存，清單只顯示部分號碼。" />
             <TextField label="地址" value={form.payeeAddress} onValueChange={set("payeeAddress")} error={errors.payeeAddress} required />
             <TextField label="給付日期" value={form.payDate} onValueChange={set("payDate")} error={errors.payDate} required onBlur={() => { const iso = parseDateInput(form.payDate); if (iso) set("payDate")(formatRoc(iso)); }} />
             <TextField label="給付總額" value={form.gross} onValueChange={set("gross")} error={errors.gross} inputMode="numeric" required hint="扣稅前的金額，整數元。" />
-            {DETAIL_HINT[form.incomeType] ? (
-              <TextField label="業別／稅籍編號" value={form.detailCode} onValueChange={set("detailCode")} error={errors.detailCode} maxLength={12} hint={DETAIL_HINT[form.incomeType]} />
-            ) : <span />}
+            {(() => {
+              const f = detailField(form.incomeType, codes);
+              return f.kind === "select" ? (
+                <SelectField label={f.label} value={form.detailCode} onValueChange={set("detailCode")} error={errors.detailCode} hint={f.hint}
+                  options={[{ value: "", label: "請選擇" }, ...f.options.map((o) => ({ value: o.code, label: `${o.code} ${o.name}` }))]} />
+              ) : (
+                <TextField label={f.label} value={form.detailCode} onValueChange={(v) => set("detailCode")(v.toUpperCase())} error={errors.detailCode}
+                  maxLength={f.maxLength} hint={f.hint} required={f.required} autoComplete="off" />
+              );
+            })()}
           </div>
           {form.incomeType !== "prize" && form.incomeType !== "other" && (
             <label className="check">
@@ -291,6 +343,29 @@ export function WithholdingPage({ companyId }: { companyId: string }) {
                 <td className="amount">{formatNtd(w.nhi)}</td>
                 <td><span className="status-badge" data-status={w.status}>{STATUS_NAMES[w.status]}</span></td>
                 <td>
+                  {w.status !== "void" && filing?.id !== w.id && (
+                    <button type="button" className="btn btn-link" onClick={() => setFiling({ id: w.id, detailCode: w.detailCode ?? "", payeeAddress: w.payeeAddress })}>申報資料</button>
+                  )}
+                  {filing?.id === w.id && (() => {
+                    const f = detailField(w.incomeType, codes);
+                    return (
+                      <span className="quick-void">
+                        {f.kind === "select" ? (
+                          <select className="input" aria-label={f.label} value={filing.detailCode} onChange={(e) => setFiling({ ...filing, detailCode: e.target.value, error: undefined })}>
+                            <option value="">{f.label}</option>
+                            {f.options.map((o) => <option key={o.code} value={o.code}>{o.code} {o.name}</option>)}
+                          </select>
+                        ) : (
+                          <input className="input" aria-label={f.label} placeholder={f.label} maxLength={12} value={filing.detailCode}
+                            onChange={(e) => setFiling({ ...filing, detailCode: e.target.value.toUpperCase(), error: undefined })} />
+                        )}
+                        <input className="input" aria-label="所得人地址" value={filing.payeeAddress} onChange={(e) => setFiling({ ...filing, payeeAddress: e.target.value, error: undefined })} />
+                        <button type="button" className="btn btn-secondary" onClick={() => void saveFiling(w)}>儲存</button>
+                        <button type="button" className="btn btn-link" onClick={() => setFiling(null)}>取消</button>
+                        {filing.error && <span className="field-error" role="alert">{filing.error}</span>}
+                      </span>
+                    );
+                  })()}
                   {w.status === "pending" && <button type="button" className="btn btn-link" onClick={() => void remove(w)}>刪除</button>}
                   {w.status === "posted" &&
                     (voiding?.id === w.id ? (
@@ -312,7 +387,6 @@ export function WithholdingPage({ companyId }: { companyId: string }) {
       {summary && summary.rows.length > 0 && (
         <section aria-labelledby="wh-summary-title" className="ar-page">
           <h2 id="wh-summary-title" className="quick-recent-title">{summary.year - 1911} 年度扣免繳彙總（依所得人）</h2>
-          <Notice tone="warning">扣繳憑單媒體申報檔尚未提供：財政部的檔案格式規格取得並核對後才會加入。目前請依這份彙總表以網路申報或人工申報。</Notice>
           <table className="journal-table" aria-label="年度彙總">
             <thead>
               <tr>
@@ -322,7 +396,7 @@ export function WithholdingPage({ companyId }: { companyId: string }) {
                 <th scope="col" className="amount">給付總額</th>
                 <th scope="col" className="amount">扣繳稅額</th>
                 <th scope="col" className="amount">給付淨額</th>
-                <th scope="col" className="amount">補充保費</th>
+                <th scope="col" className="amount">代扣補充保費</th>
               </tr>
             </thead>
             <tbody>
@@ -333,12 +407,47 @@ export function WithholdingPage({ companyId }: { companyId: string }) {
                   <td className="amount">{r.payments}</td>
                   <td className="amount">{formatNtd(r.gross)}</td>
                   <td className="amount">{formatNtd(r.tax)}</td>
-                  <td className="amount">{formatNtd(r.net)}</td>
+                  <td className="amount">{formatNtd(subtract(r.gross, r.tax))}</td>
                   <td className="amount">{formatNtd(r.nhi)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+
+          <form className="card ar-form" noValidate aria-label="年度扣繳媒體檔" onSubmit={(e) => { e.preventDefault(); void downloadMedia(); }}>
+            <h3 className="quick-recent-title">{summary.year - 1911} 年度扣繳媒體檔（.U8）</h3>
+            <p className="shell-empty">
+              依財政部「綜合所得稅資料電子申報作業要點」格式產生，申報前請先在「各類所得憑單資料電子申報系統」檢核。給付淨額＝給付總額－扣繳稅額，補充保費不在憑單上。
+            </p>
+            <div className="ar-grid">
+              <SelectField label="稽徵機關" value={media.taxOfficeCode} onValueChange={(v) => setMedia({ ...media, taxOfficeCode: v })}
+                options={[{ value: "", label: "請選擇公司所在地的分局或稽徵所" }, ...(codes?.taxOffices ?? []).map((o) => ({ value: o.code, label: `${o.code} ${o.name}` }))]} />
+              <TextField label="扣繳單位稅籍編號（選填）" value={media.unitTaxRegNo} onValueChange={(v) => setMedia({ ...media, unitTaxRegNo: v.toUpperCase() })} maxLength={9}
+                hint={company?.taxRegNo ? `空白時用公司資料的 ${company.taxRegNo}。` : "9 碼，空白時不填。"} />
+              <TextField label="聯絡人" value={media.contactName} onValueChange={(v) => setMedia({ ...media, contactName: v })} maxLength={20} required />
+              <TextField label="聯絡電話" value={media.contactPhone} onValueChange={(v) => setMedia({ ...media, contactPhone: v })} maxLength={15} required />
+              <TextField label="電子郵件（選填）" value={media.contactEmail} onValueChange={(v) => setMedia({ ...media, contactEmail: v })} maxLength={30} />
+            </div>
+            <fieldset className="journal-types">
+              <legend className="field-label">憑單填發方式</legend>
+              {ISSUE_METHODS.map((m) => (
+                <label key={m.value} className="segment">
+                  <input type="radio" name="wh-issue" checked={media.issueMethod === m.value} onChange={() => setMedia({ ...media, issueMethod: m.value })} />
+                  {m.label}
+                </label>
+              ))}
+            </fieldset>
+            {mediaProblems.length > 0 && (
+              <Notice tone="warning">
+                媒體檔還不能產生，請先處理：
+                <ul>{mediaProblems.map((p, i) => <li key={i}>{p.message}</li>)}</ul>
+              </Notice>
+            )}
+            <div className="journal-actions">
+              <span className="shell-spacer" />
+              <button type="submit" className="btn btn-primary">下載媒體檔</button>
+            </div>
+          </form>
         </section>
       )}
     </div>

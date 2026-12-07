@@ -40,6 +40,14 @@ public sealed record SummaryRowDto(string PayeeIdMasked, string PayeeName, Incom
 
 public sealed record SummaryDto(int Year, IReadOnlyList<SummaryRowDto> Rows, decimal Gross, decimal Tax, decimal Nhi);
 
+public sealed record FilingInfoInput(string? DetailCode, string? PayeeAddress);
+
+public sealed record MediaFileInput(
+    int? Year, string? TaxOfficeCode, string? UnitTaxRegNo, string? ContactName, string? ContactPhone, string? ContactEmail, SlipIssueMethod? IssueMethod);
+
+public sealed record WithholdingCodesDto(
+    IReadOnlyList<CodeName> TaxOffices, IReadOnlyList<CodeName> ProfessionalKinds, IReadOnlyList<CodeName> RoyaltyKinds, IReadOnlyList<CodeName> OtherIncomeKinds);
+
 /// <summary>
 /// 扣繳與二代健保補充保費 (B6): a payment to a resident individual that withholds income tax and
 /// the NHI supplement, books 借 費用／貸 代扣所得稅、代扣二代健保補充保費、現金或銀行存款, and keeps
@@ -60,6 +68,10 @@ public static class WithholdingEndpoints
         g.MapDelete("/{id:guid}", DeleteAsync).RequirePermission(Modules.Cashbook, PermissionAction.Delete);
         g.MapPost("/{id:guid}/void", VoidAsync).RequirePermission(Modules.Cashbook, PermissionAction.Post);
         g.MapGet("/summary", SummaryAsync).RequirePermission(Modules.Report, PermissionAction.View);
+        g.MapGet("/codes", () => Results.Ok(new WithholdingCodesDto(WithholdingCodes.TaxOffices, WithholdingCodes.ProfessionalKinds,
+            WithholdingCodes.RoyaltyKinds, WithholdingCodes.OtherIncomeKinds))).RequirePermission(Modules.Cashbook, PermissionAction.View);
+        g.MapPut("/{id:guid}/filing-info", UpdateFilingInfoAsync).RequirePermission(Modules.Cashbook, PermissionAction.Update);
+        g.MapPost("/media-file", MediaFileAsync).RequirePermission(Modules.Report, PermissionAction.Export);
         return app;
     }
 
@@ -131,8 +143,10 @@ public static class WithholdingEndpoints
             .Check(input.PayDate is not null, "payDate", "請輸入給付日期，例如 115/12/05。")
             .Check(input.Gross is not null, "gross", "請輸入給付總額。")
             .Check(input.PaymentMethod is PaymentMethod.Cash or PaymentMethod.Bank, "paymentMethod", "請選擇付款方式：現金或銀行存款。")
-            .Optional(input.Note, "note", "備註", QuickEntryRules.MaxNoteLength)
-            .Optional(input.DetailCode, "detailCode", "業別或稅籍編號", 12);
+            .Optional(input.Note, "note", "備註", QuickEntryRules.MaxNoteLength);
+        var detailCode = Validator.Clean(input.DetailCode)?.ToUpperInvariant();
+        if (input.IncomeType is { } incomeType && WithholdingCodes.CheckDetailCode(incomeType, detailCode) is { } detailProblem)
+            v.Check(false, "detailCode", detailProblem);
         var payDate = input.PayDate ?? default;
         var periodFrom = Validator.Clean(input.PeriodFrom) ?? (input.PayDate is null ? null : $"{payDate:yyyy-MM}");
         var periodTo = Validator.Clean(input.PeriodTo) ?? periodFrom;
@@ -211,7 +225,7 @@ public static class WithholdingEndpoints
                 Id = Guid.CreateVersion7(), DocumentId = docId, IncomeType = type, PayeeName = name!, PayeeIdEnc = protector.Protect(payeeId!),
                 PayeeIdMasked = Mask(payeeId!), PayeeAddress = address!, PayDate = payDate, PeriodFrom = periodFrom!, PeriodTo = periodTo!,
                 GrossAmount = gross, WithholdingTax = result.Tax, NhiSupplement = result.Nhi, NhiExempt = input.NhiExempt == true,
-                DetailCode = Validator.Clean(input.DetailCode),
+                DetailCode = detailCode,
             };
             ctx.Book.JournalEntries.Add(entry);
             ctx.Book.Documents.Add(d);
@@ -229,6 +243,89 @@ public static class WithholdingEndpoints
         var dto = await DtoAsync(ctx.Book, doc.d, doc.w, ct);
         Versioning.SetETag(response, dto.Version);
         return Results.Created($"/api/v1/companies/{cid}/withholdings/{doc.w.Id}", dto);
+    }
+
+    // ---------- 申報資料 ----------
+
+    /// <summary>
+    /// 第 11 欄 and the payee's address are filing data only (not in the ledger), so they can be corrected after posting
+    /// before the year-end file — but not on void payments or in a closed period (CLAUDE.md rule 4).
+    /// </summary>
+    private static async Task<IResult> UpdateFilingInfoAsync(Guid cid, Guid id, FilingInfoInput input, ClaimsPrincipal principal, SystemDbContext db,
+        CompanyBooks books, AuditWriter audit, TimeProvider clock, HttpRequest request, HttpResponse response, CancellationToken ct)
+    {
+        var expected = Versioning.RequireIfMatch(request);
+        var address = Validator.Clean(input.PayeeAddress);
+        var detailCode = Validator.Clean(input.DetailCode)?.ToUpperInvariant();
+        await using var ctx = await OpenAsync(cid, principal, db, books, forWrite: true, ct);
+        var (doc, wh) = await BookTransactions.RunAsync(db, ctx.Book, async () =>
+        {
+            var (w, d) = await LoadOneAsync(ctx.Book, id, ct);
+            var v = new Validator().Required(address, "payeeAddress", "所得人地址", 100);
+            if (WithholdingCodes.CheckDetailCode(w.IncomeType, detailCode) is { } problem) v.Check(false, "detailCode", problem);
+            v.ThrowIfInvalid();
+            if (d.Version != expected) throw ApiErrors.VersionConflict();
+            if (d.Status == EntryStatus.Void)
+                throw new ApiException(StatusCodes.Status409Conflict, "WITHHOLDING_VOID", "這筆記錄已作廢", "已作廢的扣繳付款不會申報，不需要修改申報資料。");
+            await EnsurePeriodOpenAsync(ctx, d.DocDate, ct);
+            var before = new { w.DetailCode, w.PayeeAddress };
+            var now = clock.GetUtcNow();
+            w.DetailCode = detailCode;
+            w.PayeeAddress = address!;
+            d.Version++;
+            d.UpdatedAt = now;
+            d.UpdatedBy = ctx.UserId;
+            await ctx.Book.SaveChangesAsync(ct);
+            await audit.AppendAsync("update", "document", d.Id.ToString(), before, new { w.DetailCode, w.PayeeAddress }, companyId: cid, userId: ctx.UserId, ct: ct);
+            return (d, w);
+        }, ct);
+        var dto = await DtoAsync(ctx.Book, doc, wh, ct);
+        Versioning.SetETag(response, dto.Version);
+        return Results.Ok(dto);
+    }
+
+    /// <summary>
+    /// 年度扣繳媒體檔 (.U8, docs/specs/withholding-u8-114.md). Problems the user must fix first (未過帳、缺業別代號、
+    /// 公司資料不全…) come back together as 422 WITHHOLDING_MEDIA_INVALID with a <c>problems</c> list.
+    /// </summary>
+    private static async Task<IResult> MediaFileAsync(Guid cid, MediaFileInput input, ClaimsPrincipal principal, SystemDbContext db, CompanyBooks books,
+        AuditWriter audit, FieldProtector protector, TimeProvider clock, CancellationToken ct)
+    {
+        var today = Periods.PeriodEndpoints.Today(clock);
+        var year = input.Year ?? today.Year - 1;
+        new Validator()
+            .Check(year >= 1912 && year <= today.Year, "year", "請輸入要申報的給付年度，例如 2026（民國 115 年）。")
+            .Check(input.IssueMethod is not null, "issueMethod", "請選擇憑單填發方式：免填發、電子憑單或紙本憑單。")
+            .ThrowIfInvalid();
+        await using var ctx = await OpenAsync(cid, principal, db, books, forWrite: false, ct);
+        var c = ctx.Company;
+        var filer = new MediaFiler(Validator.Clean(input.TaxOfficeCode)?.ToUpperInvariant() ?? "", c.TaxId ?? "", c.Name, c.Address ?? "", c.OwnerName ?? "",
+            Validator.Clean(input.UnitTaxRegNo)?.ToUpperInvariant() ?? Validator.Clean(c.TaxRegNo), Validator.Clean(input.ContactName) ?? "",
+            Validator.Clean(input.ContactPhone) ?? "", Validator.Clean(input.ContactEmail), input.IssueMethod!.Value);
+
+        var first = new DateOnly(year, 1, 1);
+        var last = new DateOnly(year, 12, 31);
+        var rows = await (from w in ctx.Book.Withholdings.AsNoTracking()
+                          join d in ctx.Book.Documents.AsNoTracking() on w.DocumentId equals d.Id
+                          where w.PayDate >= first && w.PayDate <= last && d.Status != EntryStatus.Void
+                          select new { w, d.DocNo, d.Status }).ToListAsync(ct);
+        var payments = rows.Select(r => new MediaPayment(r.DocNo, r.w.IncomeType, System.Text.Encoding.UTF8.GetString(protector.Unprotect(r.w.PayeeIdEnc)), r.w.PayeeName, r.w.PayeeAddress,
+            r.w.PayDate, r.w.PeriodFrom, r.w.PeriodTo, r.w.GrossAmount, r.w.WithholdingTax, r.w.DetailCode, r.Status == EntryStatus.Posted)).ToList();
+
+        var result = WithholdingMediaFile.Build(year, filer, payments, today);
+        if (!result.Ok)
+            throw new ApiException(StatusCodes.Status422UnprocessableEntity, "WITHHOLDING_MEDIA_INVALID", "媒體檔還不能產生",
+                $"有 {result.Problems.Count} 個問題要先處理，請依清單修正後再產生。",
+                new Dictionary<string, object?> { ["problems"] = result.Problems });
+
+        await db.InWriteTransactionAsync(async () =>
+        {
+            await audit.AppendAsync("export", "withholding_media", year.ToString(System.Globalization.CultureInfo.InvariantCulture), null,
+                new { fileName = result.FileName, slips = result.Slips.Count, taxOffice = filer.TaxOfficeCode, issueMethod = filer.IssueMethod, bytes = result.Content.Length },
+                companyId: cid, userId: ctx.UserId, ct: ct);
+            return 0;
+        }, ct);
+        return Results.File(result.Content, "application/octet-stream", result.FileName);
     }
 
     // ---------- delete / void ----------

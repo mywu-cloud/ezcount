@@ -41,7 +41,7 @@
 | 單據 | `POST /documents/{id}/submit`、`/approve`、`/post`、`/void` | 狀態流轉，過帳時拋轉傳票 | 該單據 approve／post | ✓ |
 | 主檔 | `GET` `POST` `PUT /partners`、`/departments` | 客戶廠商、部門 | 對應模組 update | ✓ |
 | 銀行 | `GET` `POST /bank-accounts`、`POST /bank-accounts/{id}/statements`、`POST /bank-accounts/{id}/match` | 銀行帳戶、匯入對帳單 CSV、配對 | cashbook.update | ✓ |
-| 扣繳 | `GET` `POST /withholdings`、`GET /withholdings/{year}/media-file` | 扣繳與補充保費、年度申報媒體檔 | report.export | ✓ |
+| 扣繳 | `GET` `POST /withholdings`、`POST /withholdings/calculate`、`GET /withholdings/summary?year`、`GET /withholdings/codes`、`PUT /withholdings/{id}/filing-info`、`POST /withholdings/media-file` | 扣繳與補充保費、年度彙總、申報代號表、更正申報資料、年度扣繳媒體檔（.U8） | cashbook.view／create／update；彙總 report.view；媒體檔 report.export | ✓ |
 | 報表 | `GET /reports/{name}?from&to&compare&dept&accountId&partnerId&includeZero&format=json\|pdf\|xlsx` | trial-balance、balance-sheet、income-statement、general-ledger、subsidiary-ledger、ar-aging | report.view／export | ✓（PDF 浮水印） |
 | 附件 | `GET\|POST /{quick-entries\|receipts\|journal-entries}/{id}/attachments`、`GET …/attachments/{aid}?inline` | 上傳、清單、下載／預覽 | 依所屬單據（create／view） | ✓ |
 | 備份 | `POST /backups`、`GET /backups`、`POST /backups/{id}/restore-sandbox`、`POST /backups/{id}/restore` | 備份、還原 | system.update | ✓ |

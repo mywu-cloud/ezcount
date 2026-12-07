@@ -355,6 +355,26 @@ export interface Withholding {
   version: number;
 }
 
+export interface CodeName {
+  code: string;
+  name: string;
+}
+
+export interface WithholdingCodes {
+  taxOffices: CodeName[];
+  professionalKinds: CodeName[];
+  royaltyKinds: CodeName[];
+  otherIncomeKinds: CodeName[];
+}
+
+export type SlipIssueMethod = "not_required" | "electronic" | "paper";
+
+export interface MediaProblem {
+  field: string;
+  message: string;
+  docNo: string | null;
+}
+
 export interface WithholdingSummary {
   year: number;
   rows: { payeeIdMasked: string; payeeName: string; incomeType: IncomeType; formatCode: string; payments: number; gross: string; tax: string; nhi: string; net: string }[];

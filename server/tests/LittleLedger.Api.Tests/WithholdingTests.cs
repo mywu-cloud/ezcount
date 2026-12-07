@@ -37,10 +37,19 @@ public class WithholdingTests : IAsyncLifetime
         (await (await _admin.GetAsync(C("/trial-status"))).ReadJsonAsync()).GetProperty("used").GetInt32();
 
     private static object Payment(string type = "professional", string gross = "30000", string payDate = "2026-12-05", string id = "A123456789",
-        string name = "林會計師", string method = "bank") => new
+        string name = "林會計師", string method = "bank", string? detail = null) => new
     {
         incomeType = type, payeeName = name, payeeId = id, payeeAddress = "臺北市中正區重慶南路一段 2 號", payDate, gross,
-        paymentMethod = method, detailCode = "90", note = "11 月記帳服務",
+        paymentMethod = method, detailCode = detail ?? DefaultDetail(type), note = "11 月記帳服務",
+    };
+
+    private static string? DefaultDetail(string type) => type switch
+    {
+        "professional" => "11",
+        "royalty" => "98",
+        "rent" => "A01010000001",
+        "other" => "8Z",
+        _ => null,
     };
 
     [Fact]
@@ -136,5 +145,66 @@ public class WithholdingTests : IAsyncLifetime
         delete.Headers.TryAddWithoutValidation("If-Match", "\"1\"");
         Assert.Equal(HttpStatusCode.NoContent, (await _admin.SendAsync(delete)).StatusCode);
         Assert.Equal(used - 1, await TrialUsedAsync());
+    }
+
+    [Fact]
+    public async Task Detail_codes_are_checked_per_income_type_and_can_be_corrected_later()
+    {
+        var missing = await _admin.PostAsJsonAsync(C("/withholdings"), Payment(type: "rent", detail: "123"), ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        Assert.Contains("房屋稅籍編號", (await missing.ReadJsonAsync()).GetProperty("errors").GetProperty("detailCode")[0].GetString());
+
+        var codes = await (await _admin.GetAsync(C("/withholdings/codes"))).ReadJsonAsync();
+        Assert.Contains(codes.GetProperty("taxOffices").EnumerateArray(), o => o.GetProperty("code").GetString() == "E02");
+
+        var w = await _admin.PostOkAsync(C("/withholdings"), Payment());
+        var id = w.GetProperty("id").GetGuid();
+        using var put = new HttpRequestMessage(HttpMethod.Put, C($"/withholdings/{id}/filing-info"))
+        {
+            Content = JsonContent.Create(new { detailCode = "19", payeeAddress = "高雄市新興區中正四路 1 號" }, options: ApiFactory.Json),
+        };
+        put.Headers.TryAddWithoutValidation("If-Match", $"\"{w.GetProperty("version").GetInt32()}\"");
+        var updated = await (await _admin.SendAsync(put)).ReadJsonAsync();
+        Assert.Equal(("19", "高雄市新興區中正四路 1 號"), (updated.GetProperty("detailCode").GetString(), updated.GetProperty("payeeAddress").GetString()));
+        Assert.Equal("posted", updated.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Year_end_media_file_lists_every_payee_in_the_mof_format()
+    {
+        await _admin.PostOkAsync(C("/withholdings"), Payment());
+        await _admin.PostOkAsync(C("/withholdings"), Payment(type: "rent", gross: "25000", name: "王房東", id: "F131104093", method: "cash"));
+        object Request(string office = "E02") => new
+        {
+            year = 2026, taxOfficeCode = office, contactName = "陳會計", contactPhone = "07-1234567", issueMethod = "electronic",
+        };
+
+        // The company has no address yet, and the tax office is wrong: both are reported together.
+        var bad = await _admin.PostAsJsonAsync(C("/withholdings/media-file"), Request("Z99"), ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, bad.StatusCode);
+        var problems = (await bad.ReadJsonAsync()).GetProperty("problems").EnumerateArray().Select(p => p.GetProperty("field").GetString()).ToList();
+        Assert.Contains("taxOfficeCode", problems);
+        Assert.Contains("companyAddress", problems);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SystemDbContext>();
+            (await db.Companies.FirstAsync(c => c.Id == Cid)).Address = "高雄市新興區中正四路 1 號";
+            await db.SaveChangesAsync();
+        }
+        var ok = await _admin.PostAsJsonAsync(C("/withholdings/media-file"), Request(), ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal("22099131.115.U8", ok.Content.Headers.ContentDisposition?.FileNameStar ?? ok.Content.Headers.ContentDisposition?.FileName);
+        var lines = (await ok.Content.ReadAsStringAsync()).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(5, lines.Length); // 9A + 51 slips, two 申報書, the filer
+        Assert.StartsWith("E02|00000000|22099131||9A|A123456789|0|30000|3000|27000|11|", lines[0]);
+        Assert.StartsWith("E02|00000001|22099131||51|F131104093|0|25000|2500|22500|A01010000001|", lines[1]);
+        Assert.StartsWith("E02||22099131|1|小帳房測試有限公司|", lines[^1]);
+
+        using var scope2 = _factory.Services.CreateScope();
+        var audit = await scope2.ServiceProvider.GetRequiredService<SystemDbContext>().AuditLog
+            .Where(a => a.Action == "export" && a.Entity == "withholding_media").Select(a => a.After).ToListAsync();
+        Assert.Single(audit);
+        Assert.DoesNotContain("A123456789", audit[0]);
     }
 }

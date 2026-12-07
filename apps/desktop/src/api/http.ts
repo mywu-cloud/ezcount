@@ -8,6 +8,8 @@ export class ApiError extends Error {
     readonly title: string,
     readonly detail: string,
     readonly fieldErrors: Record<string, string[]> = {},
+    /** The whole problem+json body, for extensions such as <code>problems</code>. */
+    readonly extra: Record<string, unknown> = {},
   ) {
     super(detail || title);
   }
@@ -74,8 +76,8 @@ async function toError(response: Response): Promise<ApiError> {
       title?: string;
       detail?: string;
       errors?: Record<string, string[]>;
-    };
-    return new ApiError(response.status, p.code ?? "HTTP_" + response.status, p.title ?? "發生錯誤", p.detail ?? "", p.errors ?? {});
+    } & Record<string, unknown>;
+    return new ApiError(response.status, p.code ?? "HTTP_" + response.status, p.title ?? "發生錯誤", p.detail ?? "", p.errors ?? {}, p);
   } catch {
     return new ApiError(response.status, "HTTP_" + response.status, "發生錯誤", `伺服器回應 ${response.status}，請稍後再試。`);
   }

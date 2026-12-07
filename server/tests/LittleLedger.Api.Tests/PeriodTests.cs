@@ -206,7 +206,7 @@ public class PeriodTests : IAsyncLifetime
         await Refused(await _admin.PostAsJsonAsync(C("/withholdings"), new
         {
             incomeType = "professional", payeeName = "林會計師", payeeId = "A123456789", payeeAddress = "臺北市", payDate = "2026-11-30",
-            gross = "30000", paymentMethod = "cash",
+            gross = "30000", paymentMethod = "cash", detailCode = "11",
         }, ApiFactory.Json), "withholding");
 
         Assert.Equal(used, await TrialUsedAsync());
