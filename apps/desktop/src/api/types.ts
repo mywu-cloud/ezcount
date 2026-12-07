@@ -485,3 +485,21 @@ export interface Dashboard {
   trend: MonthFigures[];
   todos: Todo[];
 }
+
+// ---------- 授權 (T2/T3) ----------
+
+
+export interface LicenseStatus {
+  edition: Edition;
+  licensed: boolean;
+  problem: string | null;
+  licenseId: string | null;
+  licensedEdition: Edition | null;
+  licensee: string | null;
+  taxId: string | null;
+  seats: number | null;
+  books: number | null;
+  issuedAt: string | null;
+  expiresAt: string | null;
+  updatesUntil: string | null;
+}

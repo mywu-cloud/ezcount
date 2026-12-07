@@ -35,6 +35,9 @@ export interface RequestOptions {
 }
 
 /** Network failure while the local API is unreachable. */
+/** Window event fired when the API answers 402 TRIAL_LIMIT_REACHED. */
+export const TRIAL_LIMIT_EVENT = "ll:trial-limit";
+
 export const OFFLINE_ERROR = new ApiError(0, "OFFLINE", "主機未連線", "無法連線到小帳房服務，請確認程式仍在執行後再試一次。");
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<ApiResult<T>> {
@@ -53,7 +56,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw OFFLINE_ERROR;
   }
 
-  if (!response.ok) throw await toError(response);
+  if (!response.ok) {
+    const error = await toError(response);
+    // Any create refused by the trial limit opens the upgrade dialog (T3), wherever it happened.
+    if (error.code === "TRIAL_LIMIT_REACHED" && typeof window !== "undefined") window.dispatchEvent(new CustomEvent(TRIAL_LIMIT_EVENT));
+    throw error;
+  }
   if (options.asBlob) return { data: (await response.blob()) as T, etag: response.headers.get("ETag") };
   const text = await response.text();
   return { data: (text ? JSON.parse(text) : undefined) as T, etag: response.headers.get("ETag") };

@@ -1,0 +1,67 @@
+/* 升級為正式版 (T3) */
+.upgrade-dialog {
+  width: min(560px, calc(100vw - 2 * var(--space-6)));
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.upgrade-dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.upgrade-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-section-title-size);
+  line-height: var(--text-section-title-line);
+  font-weight: var(--text-section-title-weight);
+}
+
+.upgrade-lead {
+  font-weight: var(--text-body-strong-weight);
+}
+
+.upgrade-subtitle {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-card-title-size);
+  line-height: var(--text-card-title-line);
+  font-weight: var(--text-card-title-weight);
+}
+
+.upgrade-list {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.upgrade-import {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.upgrade-import p {
+  margin: 0;
+  color: var(--color-ink-secondary);
+}
+
+.upgrade-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+/* 試用版 16–19 筆時新增後的輕提示 */
+.trial-toast {
+  position: fixed;
+  right: var(--space-6);
+  bottom: calc(var(--space-6) + 40px);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-warning-ink);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-tint);
+  color: var(--color-ink);
+}

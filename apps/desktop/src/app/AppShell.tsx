@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { TRIAL_LIMIT_EVENT } from "../api/http";
 import { connectNotifications } from "../api/notify";
 import type { TrialStatus } from "../api/trial";
 import type { Company, TaxParamPackage } from "../api/types";
@@ -22,10 +23,11 @@ import type { FromStatement, PeriodEvent, PeriodEventKind, QuickEntryKind, Repor
 import { useSession } from "../session/session";
 import { Notice } from "../ui/Form";
 import { PRODUCT_NAME } from "./product";
-import { TrialIndicator } from "./TrialIndicator";
+import { TrialIndicator, trialToast } from "./TrialIndicator";
+import { UpgradeDialog } from "./UpgradeDialog";
 import "./AppShell.css";
 
-type View =
+export type View =
   | { kind: "home" }
   | { kind: "quick"; entryKind: QuickEntryKind; from?: FromStatement }
   | { kind: "journal" }
@@ -66,6 +68,19 @@ export function periodNoticeText(kind: PeriodEventKind, e: PeriodEvent): string 
   }
 }
 
+/** Views that start a new record (counted toward the trial). */
+export function isNewRecord(v: View): boolean {
+  switch (v.kind) {
+    case "quick":
+      return true;
+    case "journal-edit":
+    case "receipt-edit":
+      return v.id === null;
+    default:
+      return false;
+  }
+}
+
 interface Props {
   company: Company;
   onSignOut(): void;
@@ -80,18 +95,59 @@ export function AppShell({ company, onSignOut }: Props) {
   const { session, call, signOut } = useSession();
   const [trial, setTrial] = useState<TrialStatus | null>(null);
   const [taxVersion, setTaxVersion] = useState<string | null>(null);
-  const [upgradeNote, setUpgradeNote] = useState(false);
-  const [view, setView] = useState<View>({ kind: "home" });
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [view, showView] = useState<View>({ kind: "home" });
+  const lastUsed = useRef<number | null>(null);
   const [periodNotice, setPeriodNotice] = useState<{ kind: PeriodEventKind; event: PeriodEvent } | null>(null);
   const [periodVersion, setPeriodVersion] = useState(0);
   const accessToken = session?.accessToken ?? "";
   const userId = session?.user.id;
   const [mode, setMode] = useState(() => loadMode(userId));
 
+  /** Every new status; while 16–19 are used, a record just added shows 「還可以新增 X 筆」 for a moment. */
+  const updateTrial = useCallback((next: TrialStatus) => {
+    const before = lastUsed.current;
+    lastUsed.current = next.used;
+    setTrial(next);
+    const text = before !== null && next.used > before ? trialToast(next) : null;
+    if (text) setToast(text);
+  }, []);
+
+  const reloadTrial = useCallback(
+    () => call<TrialStatus>(`/companies/${company.id}/trial-status`).then(({ data }) => updateTrial(data), () => undefined),
+    [call, company.id, updateTrial],
+  );
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // Any create the API refuses with 402 opens the upgrade dialog (and refreshes the count).
+  useEffect(() => {
+    const open = () => {
+      setUpgradeOpen(true);
+      void reloadTrial();
+    };
+    window.addEventListener(TRIAL_LIMIT_EVENT, open);
+    return () => window.removeEventListener(TRIAL_LIMIT_EVENT, open);
+  }, [reloadTrial]);
+
+  /** New records go through here: with the trial full, the add buttons open the upgrade dialog instead. */
+  const setView = (next: View) => {
+    if (trial?.full && isNewRecord(next)) {
+      setUpgradeOpen(true);
+      return;
+    }
+    showView(next);
+  };
+
   useEffect(() => {
     let cancelled = false;
     call<TrialStatus>(`/companies/${company.id}/trial-status`).then(
-      ({ data }) => !cancelled && setTrial(data),
+      ({ data }) => !cancelled && updateTrial(data),
       () => undefined,
     );
     call<TaxParamPackage[]>("/tax-params/packages").then(
@@ -111,7 +167,7 @@ export function AppShell({ company, onSignOut }: Props) {
       if (event.userId !== userId) setPeriodNotice({ kind, event });
       if (kind !== "closing") setPeriodVersion((v) => v + 1);
     };
-    connectNotifications(company.id, () => accessToken, setTrial, onPeriod).then(
+    connectNotifications(company.id, () => accessToken, updateTrial, onPeriod).then(
       (c) => (cancelled ? void c.stop() : (stop = () => void c.stop())),
       () => undefined, // live updates are a convenience; the status is still fetched above
     );
@@ -119,7 +175,7 @@ export function AppShell({ company, onSignOut }: Props) {
       cancelled = true;
       stop?.();
     };
-  }, [company.id, accessToken, userId]);
+  }, [company.id, accessToken, userId, updateTrial]);
 
   const today = new Date();
   const period = formatRocMonth(
@@ -224,11 +280,6 @@ export function AppShell({ company, onSignOut }: Props) {
         )}
         {view.kind === "home" && (
           <>
-            {upgradeNote && (
-              <Notice>
-                升級功能將於下一版提供，屆時輸入正式授權即可解除限制，現有資料完整保留。
-              </Notice>
-            )}
             <Dashboard
               companyId={company.id}
               trial={trial}
@@ -262,8 +313,13 @@ export function AppShell({ company, onSignOut }: Props) {
         <span>帳套：{company.shortName}</span>
         <span>會計期間：{period}</span>
         {taxVersion && <span>法規參數：{taxVersion}</span>}
-        <TrialIndicator status={trial} onUpgrade={() => setUpgradeNote(true)} />
+        <TrialIndicator status={trial} onUpgrade={() => setUpgradeOpen(true)} />
       </footer>
+      <div className="visually-hidden" role="status" aria-live="polite">{toast ?? ""}</div>
+      {toast && <div className="trial-toast" aria-hidden="true">{toast}</div>}
+      {upgradeOpen && (
+        <UpgradeDialog status={trial} onClose={() => setUpgradeOpen(false)} onActivated={() => void reloadTrial()} />
+      )}
     </div>
   );
 }

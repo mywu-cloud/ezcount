@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +11,15 @@ import { join } from "node:path";
  */
 const apiPort = Number(process.env.LL_E2E_API_PORT ?? 5199);
 const dataDir = process.env.LL_E2E_DATA_DIR ?? mkdtempSync(join(tmpdir(), "littleledger-e2e-"));
+
+// A throw-away licence key for this run (T3): the API (a Debug build) trusts its public half through
+// Licensing__DevelopmentPublicKey, and trial-limit.spec.ts signs a licence file with the private half.
+// Set once in the environment so the test workers, started after this file is read, use the same key.
+if (!process.env.LL_E2E_LICENSE_KEY) {
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  process.env.LL_E2E_LICENSE_KEY = privateKey.export({ format: "pem", type: "pkcs8" }).toString();
+  process.env.LL_E2E_LICENSE_PUBLIC = Buffer.from(publicKey.export({ format: "jwk" }).x!, "base64url").toString("base64");
+}
 
 export default defineConfig({
   testDir: "./e2e",
@@ -33,8 +43,15 @@ export default defineConfig({
     { name: "setup", testMatch: /setup-wizard\.spec\.ts/, use: { ...devices["Desktop Chrome"], channel: process.env.PW_CHANNEL || undefined } },
     {
       name: "chromium",
-      testIgnore: /setup-wizard\.spec\.ts/,
+      testIgnore: [/setup-wizard\.spec\.ts/, /trial-limit\.spec\.ts/],
       dependencies: ["setup"],
+      use: { ...devices["Desktop Chrome"], channel: process.env.PW_CHANNEL || undefined },
+    },
+    // Fills the trial to 20 and upgrades it, so it runs after everything else.
+    {
+      name: "trial-limit",
+      testMatch: /trial-limit\.spec\.ts/,
+      dependencies: ["chromium"],
       use: { ...devices["Desktop Chrome"], channel: process.env.PW_CHANNEL || undefined },
     },
   ],
@@ -51,6 +68,7 @@ export default defineConfig({
         Storage__KeyStore: "file",
         Backup__SchedulerEnabled: "false",
         ASPNETCORE_ENVIRONMENT: "Development",
+        Licensing__DevelopmentPublicKey: `e2e:${process.env.LL_E2E_LICENSE_PUBLIC}`,
       },
     },
     {

@@ -210,6 +210,13 @@ docs/                             規格文件
 - 公鑰：`LicenseSigningKeys.Production`（待發行者提供）；Debug 建置另信任設定 `Licensing:DevelopmentPublicKey`。開發用授權檔：`node tools/license/license.mjs keygen <repo 外的資料夾>`，再 `issue <pem> <keyId> --licensee 名稱 --out <repo 外>/x.lllic`。`*.pem`、`*.lllic` 不進 repo。
 - 測試：`new ApiFactory { RealLicensing = true }` 改用真的授權檔，`ApiFactory.SignLicense(payload)` 以測試金鑰簽章。
 
+## 升級對話框與提示（T3）
+
+- `app/UpgradeDialog.tsx`（原生 `<dialog>`，Esc／「稍後再說」關閉）：說明上限、資料不會遺失、正式版差異、匯入授權檔（非管理員只看到請洽管理員）。版本名稱用 `EDITION_LABEL`（商務版等，與精靈一致）。
+- 開啟時機都在 `AppShell`：狀態列「升級」、`setView` 遇到試用版已滿且 `isNewRecord(view)`、`TRIAL_LIMIT_EVENT`（`api/http.ts` 收到 402 `TRIAL_LIMIT_REACHED` 時發出）。新增會建立記錄的畫面時，要讓 `isNewRecord` 認得它。
+- 筆數一律經 `updateTrial` 更新（API 與 SignalR 都是），16–19 筆增加時顯示 `trialToast` 輕提示。
+- 端到端：`trial-limit` 專案最後跑（會填滿 20 筆並升級）；`playwright.config.ts` 每次產生一組臨時授權金鑰，公鑰經 `Licensing__DevelopmentPublicKey` 給 API。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。
