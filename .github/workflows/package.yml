@@ -122,8 +122,15 @@ jobs:
           echo "LL_NEXT_VERSION=$next" >> "$GITHUB_ENV"
           node tools/version.mjs set "$next"
           mkdir -p "$RUNNER_TEMP/next"
+          # Windows: this test-only build opens the WebView2 DevTools port so Playwright can drive the
+          # installed app (gui-smoke-windows.mjs). The release installer kept above does not.
+          debug_args=""
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            node -e 'const c=require("./apps/desktop/src-tauri/tauri.conf.json");console.log(JSON.stringify({app:{windows:c.app.windows.map(w=>({...w,additionalBrowserArgs:"--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9333"}))}}))' > "$RUNNER_TEMP/tauri.devtools.json"
+            debug_args="--config $RUNNER_TEMP/tauri.devtools.json"
+          fi
           cd apps/desktop
-          pnpm tauri build --bundles ${{ matrix.bundle }} ${TAURI_EXTRA_ARGS:-}
+          pnpm tauri build --bundles ${{ matrix.bundle }} ${TAURI_EXTRA_ARGS:-} $debug_args
           cp src-tauri/target/release/bundle/${{ matrix.bundle }}/*_${next}_*.${{ matrix.bundle }} "$RUNNER_TEMP/next/"
           ls -l "$RUNNER_TEMP/next"
 

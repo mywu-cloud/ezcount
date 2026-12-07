@@ -1,6 +1,8 @@
 // GUI smoke test of the installed Windows app (B11): the real Tauri window with its
 // WebView2, the sidecar it starts, login, the live-update connection, and that closing
-// the window stops the API. Playwright attaches to WebView2 over the DevTools protocol.
+// the window stops the API. Playwright attaches to WebView2 over the DevTools protocol, so the
+// app must be the test build whose window config adds --remote-debugging-port=9333 (Package
+// workflow); WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS does not reach Tauri's WebView2.
 //
 //   node scripts/gui-smoke-windows.mjs <littleledger.exe> <data-dir seeded by upgrade-check.mjs>
 import { execFileSync, spawn } from "node:child_process";
@@ -23,7 +25,7 @@ const serverRunning = () => {
 
 const app = spawn(exe, [], {
   stdio: "inherit",
-  env: { ...process.env, Storage__DataDirectory: dataDir, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
+  env: { ...process.env, Storage__DataDirectory: dataDir },
 });
 let browser;
 const fail = async (msg) => {
