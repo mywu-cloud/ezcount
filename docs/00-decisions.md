@@ -40,7 +40,7 @@
 - 2026-12-05｜A1：Logo 未定案｜`apps/desktop/assets/app-icon.png` 為暫用圖示，定案後以 `pnpm tauri icon <新圖>` 重新產生 `src-tauri/icons/`。
 - 2026-12-05｜A2：一次性權杖放哪個標頭？｜用 `X-LittleLedger-Token`，與日後登入的 `Authorization: Bearer` 存取權杖分開；兩者都需要。
 - 2026-12-05｜A2：Tauri 怎麼通知 API 優雅結束？｜stdin 寫入 `shutdown`，5 秒寬限後才強制終止；stdin 關閉亦視為結束訊號。
-- 2026-12-05｜A2：macOS 安裝檔架構｜CI 的 macos-latest 為 Apple Silicon，暫時只出 arm64 DMG；Intel／universal 版待確認需求。
+- 2026-12-05｜A2：macOS 安裝檔架構｜CI 的 macos-latest 為 Apple Silicon，暫時只出 arm64 DMG；Intel／universal 版待確認需求。（2026-12-07 已改，見下方 B11 系統需求。）
 - 2026-12-05｜A2：macOS 公證｜.NET self-contained sidecar 在 hardened runtime 下需要 `allow-jit` 等 entitlements（見 `src-tauri/Entitlements.plist`）；尚無 Apple 憑證，簽章與公證流程要等有憑證後實測。
 - 2026-12-05｜A2：「安裝後開啟」的自動驗證範圍｜CI 實際安裝 MSI／掛載 DMG，並對安裝後的 API 執行檔做健康檢查與 shutdown 測試；「關閉視窗後 API 結束」在 Linux 以 `tauri dev` 實測通過，Windows／macOS 的 GUI 端對端測試併入 B11（Playwright）。
 - 2026-12-05｜A3：角色維護端點（`POST /roles`、`PUT /roles/{id}/permissions`）沒有分配到任務｜A3 只做 `GET /roles`；產品負責人同意併入 A5，已實作。
@@ -151,4 +151,5 @@
 - 2026-12-07｜T4：浮水印的位置｜「小帳房 試用版」放在每頁右下角、頁尾（列印時間與頁碼）上方的頁邊空白，不疊在表格上，避免蓋住金額。版本依當下的授權判斷（`IEditionProvider`），所以升級後立即不再加；Excel 匯出依規格不加浮水印。
 - 2026-12-07｜B11：安裝與升級的自動驗證｜`Package` 工作流程以目前版本建置要發佈的安裝檔，另以下一個修訂版號（`tools/version.mjs set`，只在 CI 的工作目錄）再建一次，實際「安裝舊版 → 建立資料 → 安裝新版」：Windows 檢查只剩一個安裝項目且版本為新版，macOS 以取代 App 模擬拖曳更新；再以新版 API 驗證登入、加密帳套（DPAPI／鑰匙圈）、附件、試用版筆數、稽核雜湊鏈與寫入（`scripts/upgrade-check.mjs`）。GUI：Windows 的測試用建置（只有下一版那份）在視窗設定加上 `--remote-debugging-port`，以 Playwright 經 WebView2 DevTools 實際登入（環境變數 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 對 Tauri 無效）並等到即時連線，關閉視窗後確認 API 結束；macOS 的 WKWebView 無法自動操作，只驗證 App 啟動 sidecar、只聽 127.0.0.1、無權杖 401、結束後 API 結束，畫面行為由封閉測試手測（`docs/08-closed-beta.md`）。版本號原本散在 5 個檔案，改由 `tools/version.mjs` 統一設定，CI 檢查一致；狀態列顯示版本供回報問題。
 - 2026-12-07｜B11：桌面版即時通知被 CSP 擋下｜安裝版的 GUI 煙霧測試發現：Tauri 的 CSP `connect-src` 只允許 `http://127.0.0.1:*`，SignalR 的 WebSocket（`ws://`）被擋，桌面版收不到 `trial.updated`、關帳等即時通知（瀏覽器開發模式沒有這個 CSP，所以先前的端到端測試沒發現）。已加上 `ws://127.0.0.1:*`；仍只限本機。
+- 2026-12-07｜B11：系統需求與 Mac 架構｜依 .NET 10 官方支援清單：macOS 最低版本由 11.0 改為 15.0（`tauri.conf.json` 的 `minimumSystemVersion`，舊系統安裝時即被擋下，而不是裝好後才出錯）；Windows 建議 11，Windows 10 22H2 不在官方清單，不保證。依使用者決定支援 Intel Mac：改為兩個 DMG（Apple 晶片、Intel），而不是通用版——.NET sidecar 是單一檔案發佈（執行檔後面附加資料），`lipo` 合併會遺失附加資料。Intel 版在 GitHub 的 `macos-15-intel` 機器原生建置與測試（該機型 GitHub 預計支援到 2027 年 8 月，之後需改為在 Apple 晶片機器交叉編譯）。
 - 2026-12-07｜B11：仍需實機確認｜簽章後的 SmartScreen／Gatekeeper、桌面 WebView 的下載存檔位置與中文檔名（B8）、輸入法與 Enter 換欄、高 DPI、睡眠喚醒、防毒軟體攔截、扣繳媒體檔匯入財政部檢核系統——列在封閉測試手冊的檢查清單，由測試者回報。

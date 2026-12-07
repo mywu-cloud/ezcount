@@ -224,6 +224,7 @@ docs/                             規格文件
 
 - 手冊在 `docs/08-closed-beta.md`（取得安裝檔、檢查清單、回報方式、發版步驟）。
 - `Package` 工作流程：建置要發佈的安裝檔後，另以下一個修訂版號再建一次做升級測試；腳本在 `apps/desktop/scripts/`：`upgrade-check.mjs seed|verify`（資料跨版本）、`gui-smoke-windows.mjs`（Playwright 經 WebView2 DevTools）、`gui-smoke-macos.sh`。上傳的 artifact 是第一次建置的安裝檔。
+- 系統需求：macOS 15 以上（`minimumSystemVersion`，隨 .NET 的支援清單調整）、Windows 11 建議；Mac 出 Apple 晶片與 Intel 兩個 DMG（單一檔案的 sidecar 不能用 `lipo` 合併成通用版）。
 - 改了登入、狀態列（`已連線`、`data-live`）或 sidecar 協定時，記得一併看這些腳本。
 
 ## 測試要求

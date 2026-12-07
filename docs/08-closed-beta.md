@@ -2,9 +2,23 @@
 
 給參與試用版封閉測試的人。自動化測試（CI 與 `Package` 工作流程）已涵蓋的項目列在最後，測試時把時間花在機器沒辦法代勞的地方。
 
+## 系統需求
+
+| | Windows | Mac |
+| --- | --- | --- |
+| 作業系統 | **Windows 11**（建議）；Windows 10 22H2 多半可執行但不在 .NET 10 官方支援範圍，不保證 | **macOS 15 Sequoia 以上**；更舊的系統安裝檔會直接拒絕開啟 |
+| 處理器 | x64（Intel／AMD）；ARM 版 Windows 11 以模擬執行，未測試 | Apple 晶片（M1 以後）或 Intel，各有一個安裝檔 |
+| 其他 | 需要 WebView2（Windows 11 內建；少數沒有的 Windows 10 安裝時會連網下載，離線會失敗） | Intel Mac 需是能升級到 macOS 15 的機型（大約 2018 年以後） |
+
+依據：後端內建 .NET 10，其官方支援清單見 https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md 。
+
 ## 取得安裝檔
 
-- 維護者在 GitHub Actions 手動執行 `Package` 工作流程，或推送 `v*` 標籤；完成後在該次執行的 Artifacts 下載 `littleledger-msi`（Windows）或 `littleledger-dmg`（macOS）。
+- 維護者在 GitHub Actions 手動執行 `Package` 工作流程，或推送 `v*` 標籤；完成後在該次執行的 Artifacts 下載：
+  - `littleledger-windows-x64`：Windows（`小帳房_x.y.z_x64_zh-TW.msi`）
+  - `littleledger-macos-apple-silicon`：M1 以後的 Mac（`小帳房_x.y.z_aarch64.dmg`）
+  - `littleledger-macos-intel`：Intel Mac（`小帳房_x.y.z_x64.dmg`）
+- 不確定 Mac 是哪一種：點左上角蘋果選單 →「關於這台 Mac」，「晶片」寫 Apple M 開頭就是 Apple 晶片，「處理器」寫 Intel 就是 Intel。裝錯版本時 Apple 晶片的 Mac 會用 Rosetta 執行 Intel 版（較慢），Intel Mac 則打不開 Apple 晶片版。
 - 目前**尚未簽章**（簽章 secrets 設定後才會簽章與公證）：
   - Windows 會出現 SmartScreen「Windows 已保護您的電腦」，按「其他資訊」→「仍要執行」。
   - macOS 第一次開啟會被 Gatekeeper 擋下：在「系統設定 → 隱私權與安全性」按「強制打開」，或在 Finder 對 App 按右鍵選「打開」。
@@ -56,7 +70,7 @@
 ## 自動化已涵蓋（不必重複手測）
 
 - `CI`（每次推送，Windows 與 macOS）：後端單元與 API 測試（含每個端點的權限）、前端單元測試、Playwright 端到端（啟用精靈、簡易記帳、傳票、收款、銀行、扣繳、月結、報表、附件、儀表板、20 筆上限與升級）、sidecar 煙霧測試、版本號一致（`node tools/version.mjs check`）。
-- `Package`（手動或標籤）：建置 MSI／DMG，實際安裝後執行 sidecar 煙霧測試；以下一個修訂版號再建一次，安裝在舊版上，確認資料、加密帳套、附件、稽核雜湊鏈都在且可寫入（`scripts/upgrade-check.mjs`）；Windows 用 Playwright 接上 WebView2 實際登入並確認即時連線，再關閉視窗確認 API 結束（`scripts/gui-smoke-windows.mjs`）；macOS 確認 App 啟動 sidecar、只聽 127.0.0.1、無權杖回 401、結束 App 後 API 結束（`scripts/gui-smoke-macos.sh`）。
+- `Package`（手動或標籤）：建置 MSI 與兩種 DMG（Apple 晶片在 Apple 晶片機器、Intel 在 Intel 機器上建置與測試），確認 Mac 版的最低系統為 15.0、執行檔架構正確，實際安裝後執行 sidecar 煙霧測試；以下一個修訂版號再建一次，安裝在舊版上，確認資料、加密帳套、附件、稽核雜湊鏈都在且可寫入（`scripts/upgrade-check.mjs`）；Windows 用 Playwright 接上 WebView2 實際登入並確認即時連線，再關閉視窗確認 API 結束（`scripts/gui-smoke-windows.mjs`）；macOS 確認 App 啟動 sidecar、只聽 127.0.0.1、無權杖回 401、結束 App 後 API 結束（`scripts/gui-smoke-macos.sh`）。
 
 ## 發版
 

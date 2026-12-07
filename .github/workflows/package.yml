@@ -19,10 +19,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # One DMG per Mac architecture: the .NET sidecar is a single-file bundle, which
+          # `lipo` cannot merge into a universal binary.
           - os: windows-latest
             bundle: msi
+            artifact: windows-x64
           - os: macos-latest
             bundle: dmg
+            artifact: macos-apple-silicon
+            arch: arm64
+          - os: macos-15-intel
+            bundle: dmg
+            artifact: macos-intel
+            arch: x86_64
     runs-on: ${{ matrix.os }}
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -194,6 +203,15 @@ jobs:
             hdiutil detach "$mnt" >/dev/null
           }
           install_dmg "$(ls "$RUNNER_TEMP"/release/*.dmg | head -1)"
+          # Built for this runner's architecture, refusing macOS older than 15 (the .NET 10 minimum).
+          app="$apps/小帳房.app"
+          minos=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app/Contents/Info.plist")
+          [ "$minos" = "15.0" ] || { echo "LSMinimumSystemVersion is $minos, expected 15.0"; exit 1; }
+          for bin in littleledger littleledger-server; do
+            archs=$(lipo -archs "$app/Contents/MacOS/$bin")
+            echo "$bin: $archs"
+            [ "$archs" = "${{ matrix.arch }}" ] || { echo "$bin is built for $archs, expected ${{ matrix.arch }}"; exit 1; }
+          done
           node apps/desktop/scripts/smoke-sidecar.mjs "$apps/小帳房.app/Contents/MacOS/littleledger-server"
           node apps/desktop/scripts/upgrade-check.mjs seed "$apps/小帳房.app/Contents/MacOS/littleledger-server" "$data"
 
@@ -207,7 +225,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: gui-smoke-${{ matrix.os }}
+          name: gui-smoke-${{ matrix.artifact }}
           path: |
             gui-smoke-failure.png
             ${{ runner.temp }}/gui-smoke-app.log
@@ -217,6 +235,6 @@ jobs:
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: littleledger-${{ matrix.bundle }}
+          name: littleledger-${{ matrix.artifact }}
           path: ${{ runner.temp }}/release/*
           if-no-files-found: error
