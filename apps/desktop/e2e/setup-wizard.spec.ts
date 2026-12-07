@@ -92,7 +92,7 @@ test("完成啟用精靈並登入首頁", async ({ page }) => {
   // 首頁 with the status bar
   await expect(page.getByRole("heading", { level: 1, name: "首頁" })).toBeVisible();
   await expect(page.getByText("帳套：小明工作室")).toBeVisible();
-  await expect(page.getByText(/試用版\s*已用 0／20 筆/)).toBeVisible();
+  await expect(page.getByRole("contentinfo").getByText(/試用版\s*已用 0／20 筆/)).toBeVisible();
   await expect(page.getByText(/法規參數：builtin-/)).toBeVisible();
 
   // Sign out and back in: lands on the home page directly

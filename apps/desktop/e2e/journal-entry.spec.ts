@@ -97,7 +97,7 @@ test("只用鍵盤完成一張 3 列傳票並送出", async ({ page }) => {
   const posted = page.getByText(/已過帳，傳票號碼 2026120\d{3}/);
   await expect(posted).toBeVisible();
   const entryNo = /2026120\d{3}/.exec(await posted.innerText())![0];
-  await expect(page.getByText(/試用版\s*已用 \d+／20 筆/)).toBeVisible();
+  await expect(page.getByRole("contentinfo").getByText(/試用版\s*已用 \d+／20 筆/)).toBeVisible();
 
   // It is in the list.
   await page.getByRole("button", { name: "回傳票清單" }).click();

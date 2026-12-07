@@ -43,7 +43,7 @@ test("試用版已滿時新增會開啟升級對話框，匯入授權檔後解�
   await page.getByLabel(/^帳號/).fill("admin");
   await page.getByLabel(/^密碼/).fill("admin-pass-123");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("試用版　已用 15／20 筆")).toBeVisible();
+  await expect(page.getByRole("contentinfo").getByText("試用版　已用 15／20 筆")).toBeVisible();
 
   // 16th record: the light notice (pushed over SignalR, so the page did not create it itself).
   await addDraft();
@@ -66,7 +66,7 @@ test("試用版已滿時新增會開啟升級對話框，匯入授權檔後解�
   await dialog.getByLabel("選擇授權檔").setInputFiles({ name: "license.lllic", mimeType: "application/octet-stream", buffer: licenceFile() });
   await expect(dialog).toContainText("已升級為商務版（授權給 e2e 測試）");
   await dialog.getByRole("button", { name: "開始使用" }).click();
-  await expect(page.getByText(/試用版　已用/)).toHaveCount(0);
+  await expect(page.getByRole("contentinfo").getByText(/試用版　已用/)).toHaveCount(0);
 
   await page.getByRole("button", { name: "＋記支出" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
