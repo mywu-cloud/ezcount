@@ -46,6 +46,7 @@ test("試用版已滿時新增會開啟升級對話框，匯入授權檔後解�
   await expect(page.getByRole("contentinfo").getByText("試用版　已用 15／20 筆")).toBeVisible();
 
   // 16th record: the light notice (pushed over SignalR, so the page did not create it itself).
+  await expect(page.getByRole("contentinfo")).toHaveAttribute("data-live", "on");
   await addDraft();
   await expect(page.locator(".trial-toast")).toHaveText("還可以新增 4 筆");
 

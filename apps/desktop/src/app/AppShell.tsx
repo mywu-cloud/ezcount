@@ -101,6 +101,7 @@ export function AppShell({ company, onSignOut }: Props) {
   const lastUsed = useRef<number | null>(null);
   const [periodNotice, setPeriodNotice] = useState<{ kind: PeriodEventKind; event: PeriodEvent } | null>(null);
   const [periodVersion, setPeriodVersion] = useState(0);
+  const [live, setLive] = useState(false);
   const accessToken = session?.accessToken ?? "";
   const userId = session?.user.id;
   const [mode, setMode] = useState(() => loadMode(userId));
@@ -168,7 +169,14 @@ export function AppShell({ company, onSignOut }: Props) {
       if (kind !== "closing") setPeriodVersion((v) => v + 1);
     };
     connectNotifications(company.id, () => accessToken, updateTrial, onPeriod).then(
-      (c) => (cancelled ? void c.stop() : (stop = () => void c.stop())),
+      (c) => {
+        if (cancelled) return void c.stop();
+        setLive(true);
+        stop = () => {
+          setLive(false);
+          void c.stop();
+        };
+      },
       () => undefined, // live updates are a convenience; the status is still fetched above
     );
     return () => {
@@ -297,7 +305,8 @@ export function AppShell({ company, onSignOut }: Props) {
           </>
         )}
       </main>
-      <footer className="shell-statusbar">
+      {/* data-live: the live-update connection (SignalR) is up; end-to-end tests wait for it. */}
+      <footer className="shell-statusbar" data-live={live ? "on" : "off"}>
         <span
           className="shell-connection"
           role="status"
