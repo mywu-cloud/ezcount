@@ -227,6 +227,11 @@ docs/                             規格文件
 - 系統需求：macOS 15 以上（`minimumSystemVersion`，隨 .NET 的支援清單調整）、Windows 11 建議；Mac 出 Apple 晶片與 Intel 兩個 DMG（單一檔案的 sidecar 不能用 `lipo` 合併成通用版）。
 - 改了登入、狀態列（`已連線`、`data-live`）或 sidecar 協定時，記得一併看這些腳本。
 
+## Logo 與使用說明
+
+- 標誌：`apps/desktop/src/assets/logo-mark.svg`（算盤，品牌圖檔，顏色不走 tokens）；畫面上一律用 `ui/Logo.tsx`。換標誌時同步更新 `public/logo-mark.svg`、`assets/app-icon.png`，再以 `pnpm tauri icon` 重產 `src-tauri/icons/`。
+- 使用說明與常見問題：內容在 `features/help/content.ts`（`GUIDE` 步驟可帶 `go` 前往畫面、`FAQ`），搜尋在 `model.ts`；選單「使用說明」、頂部列「說明」、F1（對話框，不離開目前畫面）。只寫這一版做得到的事，新增或改變功能時一併更新說明。
+
 ## 測試要求
 
 - `LittleLedger.Core` 單元測試覆蓋率 90% 以上：借貸平衡、取號、過帳、作廢、關帳、試用版計數、四捨五入。

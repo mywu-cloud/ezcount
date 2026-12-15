@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ApiError } from "../../api/http";
 import type { Edition } from "../../api/types";
-import { PRODUCT_NAME } from "../../app/product";
+import { Logo } from "../../ui/Logo";
 import { useSession } from "../../session/session";
 import { saveProgress, STEPS, type WizardProgress } from "./progress";
 import {
@@ -136,7 +136,7 @@ export function SetupWizard({ initial, edition, onFinished, onSavedForLater }: P
   return (
     <div className="wizard">
       <header className="wizard-header">
-        <span className="wizard-logo">{PRODUCT_NAME}</span>
+        <span className="wizard-logo"><Logo size={32} /></span>
         <span className="wizard-heading">啟用精靈</span>
       </header>
       <ol className="wizard-steps" aria-label="啟用步驟">

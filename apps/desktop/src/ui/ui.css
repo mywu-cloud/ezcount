@@ -196,3 +196,18 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* 小帳房 logo (ui/Logo.tsx) */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.logo-mark {
+  flex: none;
+  display: block;
+}
+.logo-word {
+  color: var(--color-primary);
+  font-weight: var(--text-section-title-weight);
+}

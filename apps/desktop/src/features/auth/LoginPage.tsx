@@ -4,6 +4,7 @@ import type { SignedIn, TotpRequired } from "../../api/types";
 import { PRODUCT_NAME } from "../../app/product";
 import { useSession } from "../../session/session";
 import { Notice, TextField } from "../../ui/Form";
+import { Logo } from "../../ui/Logo";
 import "./auth.css";
 
 /** 登入: username and password, then a TOTP code when the account has one. */
@@ -43,6 +44,7 @@ export function LoginPage({ notice }: { notice?: string | null }) {
   return (
     <main className="auth-page">
       <form className="auth-card card" onSubmit={submit} noValidate>
+        <Logo size={48} wordmark={false} />
         <h1 className="auth-title">登入{PRODUCT_NAME}</h1>
         {notice && <Notice tone="success">{notice}</Notice>}
         {error && <Notice tone="danger">{error}</Notice>}

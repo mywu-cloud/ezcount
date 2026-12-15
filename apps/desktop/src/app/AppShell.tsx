@@ -19,10 +19,12 @@ import { AgingReport } from "../features/receivables/AgingReport";
 import { CustomerList } from "../features/receivables/CustomerList";
 import { ReceiptEditor } from "../features/receivables/ReceiptEditor";
 import { ReceiptList } from "../features/receivables/ReceiptList";
+import { HelpPage } from "../features/help/HelpPage";
+import type { HelpTarget } from "../features/help/content";
 import type { FromStatement, PeriodEvent, PeriodEventKind, QuickEntryKind, ReportQuery } from "../api/types";
 import { useSession } from "../session/session";
 import { Notice } from "../ui/Form";
-import { PRODUCT_NAME } from "./product";
+import { Logo } from "../ui/Logo";
 import { TrialIndicator, trialToast } from "./TrialIndicator";
 import { UpgradeDialog } from "./UpgradeDialog";
 import "./AppShell.css";
@@ -39,7 +41,8 @@ export type View =
   | { kind: "bank" }
   | { kind: "withholding" }
   | { kind: "periods" }
-  | { kind: "reports"; query: ReportQuery };
+  | { kind: "reports"; query: ReportQuery }
+  | { kind: "help" };
 
 /** `pro`: shown only in 專業模式 (簡易模式 hides them from the menu; permissions are unchanged). */
 const MENU: { label: string; view: View; active: View["kind"][]; pro?: boolean }[] = [
@@ -53,6 +56,7 @@ const MENU: { label: string; view: View; active: View["kind"][]; pro?: boolean }
   { label: "扣繳與補充保費", view: { kind: "withholding" }, active: ["withholding"] },
   { label: "報表", view: { kind: "reports", query: defaultQuery() }, active: ["reports"] },
   { label: "月結關帳", view: { kind: "periods" }, active: ["periods"], pro: true },
+  { label: "使用說明", view: { kind: "help" }, active: ["help"] },
 ];
 
 /** 關帳廣播 (02-architecture.md: 關帳前廣播，關帳後該期間寫入一律拒絕). */
@@ -105,6 +109,8 @@ export function AppShell({ company, onSignOut }: Props) {
   const accessToken = session?.accessToken ?? "";
   const userId = session?.user.id;
   const [mode, setMode] = useState(() => loadMode(userId));
+  const helpDialog = useRef<HTMLDialogElement>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   /** Every new status; while 16–19 are used, a record just added shows 「還可以新增 X 筆」 for a moment. */
   const updateTrial = useCallback((next: TrialStatus) => {
@@ -143,6 +149,32 @@ export function AppShell({ company, onSignOut }: Props) {
       return;
     }
     showView(next);
+  };
+
+  // F1 opens 使用說明 on top of the current screen, so nothing being typed is lost.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "F1") return;
+      e.preventDefault();
+      setHelpOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    const d = helpDialog.current;
+    if (!d) return;
+    if (helpOpen && !d.open) d.showModal?.();
+    if (!helpOpen && d.open) d.close();
+  }, [helpOpen]);
+
+  /** A 使用說明 step's button: go to that screen (or open the upgrade dialog). */
+  const goFromHelp = (target: HelpTarget) => {
+    setHelpOpen(false);
+    if (target === "upgrade") return setUpgradeOpen(true);
+    const item = MENU.find((m) => m.view.kind === target);
+    if (item) setView(item.view);
   };
 
   useEffect(() => {
@@ -193,12 +225,15 @@ export function AppShell({ company, onSignOut }: Props) {
   return (
     <div className="shell">
       <header className="shell-topbar">
-        <span className="shell-logo">{PRODUCT_NAME}</span>
+        <span className="shell-logo"><Logo size={32} /></span>
         <span className="shell-company">{company.shortName}</span>
         <span className="shell-spacer" />
         {session && (
           <span className="shell-user">{session.user.displayName}</span>
         )}
+        <button type="button" className="btn btn-link" aria-keyshortcuts="F1" onClick={() => setHelpOpen(true)}>
+          說明
+        </button>
         <button
           type="button"
           className="btn btn-link"
@@ -286,6 +321,7 @@ export function AppShell({ company, onSignOut }: Props) {
             onOpenEntry={(id) => setView({ kind: "journal-edit", id, back: view })}
           />
         )}
+        {view.kind === "help" && <HelpPage onGo={goFromHelp} version={api.state === "online" ? api.health.version : undefined} />}
         {view.kind === "home" && (
           <>
             <Dashboard
@@ -327,6 +363,18 @@ export function AppShell({ company, onSignOut }: Props) {
       </footer>
       <div className="visually-hidden" role="status" aria-live="polite">{toast ?? ""}</div>
       {toast && <div className="trial-toast" aria-hidden="true">{toast}</div>}
+      <dialog ref={helpDialog} className="help-dialog" aria-label="使用說明與常見問題" onClose={() => setHelpOpen(false)}>
+        {helpOpen && (
+          <>
+            <div className="help-dialog-bar">
+              <button type="button" className="btn btn-secondary" onClick={() => setHelpOpen(false)}>
+                關閉（Esc）
+              </button>
+            </div>
+            <HelpPage onGo={goFromHelp} version={api.state === "online" ? api.health.version : undefined} />
+          </>
+        )}
+      </dialog>
       {upgradeOpen && (
         <UpgradeDialog status={trial} onClose={() => setUpgradeOpen(false)} onActivated={() => void reloadTrial()} />
       )}
