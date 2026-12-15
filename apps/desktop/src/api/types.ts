@@ -62,11 +62,20 @@ export interface Account {
   isActive: boolean;
 }
 
+export type PermissionAction = "view" | "create" | "update" | "delete" | "approve" | "post" | "export";
+
+export interface Permission {
+  module: string;
+  action: PermissionAction;
+}
+
 export interface Role {
   id: string;
   name: string;
   isBuiltin: boolean;
   description: string;
+  permissions?: Permission[];
+  version?: number;
 }
 
 export interface CompanyRole {
@@ -85,6 +94,9 @@ export interface User {
   mustChangePassword: boolean;
   companies: CompanyRole[];
   version: number;
+  status?: "active" | "disabled";
+  totpEnabled?: boolean;
+  expiresAt?: string | null;
 }
 
 export type EntryType = "receipt" | "payment" | "transfer" | "opening" | "closing";
@@ -541,4 +553,31 @@ export interface BackupSettings {
   scheduleEnabled: boolean;
   lastBackupAt: string | null;
   folder: string;
+}
+
+/** GET /audit-log (newest first, page with beforeId = nextBeforeId). */
+export interface AuditEntry {
+  id: number;
+  at: string;
+  companyId: string | null;
+  userId: string | null;
+  username: string | null;
+  device: string;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  before: unknown;
+  after: unknown;
+}
+
+export interface AuditPage {
+  items: AuditEntry[];
+  nextBeforeId: number | null;
+}
+
+export interface AuditVerifyResult {
+  valid: boolean;
+  checked: number;
+  brokenAtId: number | null;
+  message: string;
 }

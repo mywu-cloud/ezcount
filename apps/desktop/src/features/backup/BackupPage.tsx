@@ -142,7 +142,7 @@ export function BackupPage({ company, onOpenCompany }: Props) {
     <div className="ar-page backup-page">
       <h1 className="shell-title">備份與還原</h1>
       <p className="shell-empty">
-        備份檔以你設定的備份密碼加密，只要有密碼，換電腦也能還原。想確認某份備份的內容，先「還原到沙盒」查看；確定要回到那個時間點，再用「正式還原」。
+        備份檔以你設定的備份密碼加密，可以下載到隨身碟或 NAS 另外保存。想確認某份備份的內容，先「還原到沙盒」查看；確定要回到那個時間點，再用「正式還原」。
       </p>
       {message && (
         <Notice tone={message.tone}>

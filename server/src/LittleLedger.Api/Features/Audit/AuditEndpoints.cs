@@ -43,13 +43,13 @@ public static class AuditEndpoints
     }
 
     /// <summary>
-    /// Newest first. Filters: entity, user (id), from/to (dates, inclusive, ISO 8601), entityId.
+    /// Newest first. Filters: entity, action (comma-separated), user (id), from/to (dates, inclusive, ISO 8601), entityId.
     /// Page with beforeId = previous page's nextBeforeId. Entries of companies where the caller
     /// lacks system.view are hidden; system-wide entries (no company) are shown.
     /// </summary>
     private static async Task<IResult> QueryAsync(
         ClaimsPrincipal principal, SystemDbContext db, HttpRequest request, CancellationToken ct,
-        string? entity = null, Guid? user = null, string? entityId = null, string? from = null, string? to = null,
+        string? entity = null, string? action = null, Guid? user = null, string? entityId = null, string? from = null, string? to = null,
         long? beforeId = null, int? limit = null)
     {
         var v = new Validator();
@@ -68,6 +68,12 @@ public static class AuditEndpoints
         var query = db.AuditLog.AsNoTracking()
             .Where(a => a.CompanyId == null || visibleCompanies.Contains(a.CompanyId.Value));
         if (!string.IsNullOrWhiteSpace(entity)) query = query.Where(a => a.Entity == entity);
+        if (!string.IsNullOrWhiteSpace(action))
+        {
+            // Comma-separated, e.g. login,login_failed,logout,account_locked for 登入紀錄.
+            var actions = action.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            query = query.Where(a => actions.Contains(a.Action));
+        }
         if (!string.IsNullOrWhiteSpace(entityId)) query = query.Where(a => a.EntityId == entityId);
         if (user is not null) query = query.Where(a => a.UserId == user);
         // Dates are calendar days in local (Taiwan) time; `at` is stored in UTC.

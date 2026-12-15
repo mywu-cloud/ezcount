@@ -80,6 +80,7 @@ docs/                             規格文件
 - 範圍：公司資源用 `PermissionScope.RouteCompany`（路由要有 `{cid}`，只看該公司的角色）；系統資源（使用者、角色）用 `AnyCompany`（任一家公司有該權限即可）。
 - 不存在或沒權限的公司一律回 403，不回 404，避免探測。
 - 資料範圍、單筆審核上限、職能分離的判斷在 `LittleLedger.Core.Security.AccessPolicy`；B 系列單據端點要在交易內呼叫它。
+- 前端 `features/admin/AdminPage.tsx`（選單「使用者與權限」）：頁籤 `UsersTab`、`RolesTab`（矩陣純函式在 `model.ts`）、`AuditTab`（`mode` 為 `login` 時以 `GET /audit-log?action=…` 只列登入相關）。新增稽核動作或資料類別時，在 `model.ts` 的 `ACTION_LABEL`／`ENTITY_LABEL` 補中文名稱。
 - 7 個預設角色不能改（409 `BUILTIN_ROLE_READONLY`），要調整就新增自訂角色。任何讓公司失去最後一位有 `system.update` 的啟用使用者的變更都回 409 `LAST_ADMINISTRATOR`（`AdministratorGuard`）。
 
 ## 公司帳套庫（A8 起）

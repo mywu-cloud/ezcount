@@ -21,6 +21,7 @@ import { ReceiptEditor } from "../features/receivables/ReceiptEditor";
 import { ReceiptList } from "../features/receivables/ReceiptList";
 import { HelpPage } from "../features/help/HelpPage";
 import { BackupPage } from "../features/backup/BackupPage";
+import { AdminPage } from "../features/admin/AdminPage";
 import type { HelpTarget } from "../features/help/content";
 import type { FromStatement, PeriodEvent, PeriodEventKind, QuickEntryKind, ReportQuery } from "../api/types";
 import { useSession } from "../session/session";
@@ -44,6 +45,7 @@ export type View =
   | { kind: "periods" }
   | { kind: "reports"; query: ReportQuery }
   | { kind: "backup" }
+  | { kind: "admin" }
   | { kind: "help" };
 
 /** `pro`: shown only in 專業模式 (簡易模式 hides them from the menu; permissions are unchanged). */
@@ -58,6 +60,7 @@ const MENU: { label: string; view: View; active: View["kind"][]; pro?: boolean }
   { label: "扣繳與補充保費", view: { kind: "withholding" }, active: ["withholding"] },
   { label: "報表", view: { kind: "reports", query: defaultQuery() }, active: ["reports"] },
   { label: "月結關帳", view: { kind: "periods" }, active: ["periods"], pro: true },
+  { label: "使用者與權限", view: { kind: "admin" }, active: ["admin"] },
   { label: "備份與還原", view: { kind: "backup" }, active: ["backup"] },
   { label: "使用說明", view: { kind: "help" }, active: ["help"] },
 ];
@@ -286,6 +289,7 @@ export function AppShell({ company, onSignOut, onOpenCompany }: Props) {
             </Notice>
           </div>
         )}
+        {view.kind === "admin" && <AdminPage company={company} />}
         {view.kind === "backup" && <BackupPage company={company} onOpenCompany={onOpenCompany} />}
         {view.kind === "customers" && <CustomerList companyId={company.id} />}
         {view.kind === "receipts" && <ReceiptList companyId={company.id} onOpen={(id) => setView({ kind: "receipt-edit", id })} />}

@@ -34,6 +34,18 @@ public class AuditLogTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Query_filters_by_a_list_of_actions()
+    {
+        await _admin.PostOkAsync("/api/v1/users", TestData.User("amy"));
+
+        var page = await (await _admin.GetAsync("/api/v1/audit-log?action=login,%20logout,login_failed")).ReadJsonAsync();
+        var actions = page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("action").GetString()).ToList();
+
+        Assert.NotEmpty(actions);
+        Assert.All(actions, a => Assert.Contains(a, new[] { "login", "logout", "login_failed" }));
+    }
+
+    [Fact]
     public async Task Verify_reports_an_intact_chain()
     {
         await _admin.PostOkAsync("/api/v1/users", TestData.User("amy"));
