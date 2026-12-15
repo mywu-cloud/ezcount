@@ -140,6 +140,13 @@ function Root() {
     case "pick":
       return <CompanyPicker companies={phase.companies} onPick={(company) => setPhase({ kind: "home", company })} />;
     case "home":
-      return <AppShell company={phase.company} onSignOut={() => setPhase({ kind: "signed-out", notice: null })} />;
+      return (
+        <AppShell
+          key={phase.company.id}
+          company={phase.company}
+          onSignOut={() => setPhase({ kind: "signed-out", notice: null })}
+          onOpenCompany={(company) => setPhase({ kind: "home", company })}
+        />
+      );
   }
 }

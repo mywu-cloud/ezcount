@@ -44,7 +44,7 @@
 | 扣繳 | `GET` `POST /withholdings`、`POST /withholdings/calculate`、`GET /withholdings/summary?year`、`GET /withholdings/codes`、`PUT /withholdings/{id}/filing-info`、`POST /withholdings/media-file` | 扣繳與補充保費、年度彙總、申報代號表、更正申報資料、年度扣繳媒體檔（.U8） | cashbook.view／create／update；彙總 report.view；媒體檔 report.export | ✓ |
 | 報表 | `GET /reports/{name}?from&to&compare&dept&accountId&partnerId&includeZero&format=json\|pdf\|xlsx` | trial-balance、balance-sheet、income-statement、general-ledger、subsidiary-ledger、ar-aging | report.view／export | ✓（PDF 浮水印） |
 | 附件 | `GET\|POST /{quick-entries\|receipts\|journal-entries}/{id}/attachments`、`GET …/attachments/{aid}?inline` | 上傳、清單、下載／預覽 | 依所屬單據（create／view） | ✓ |
-| 備份 | `POST /backups`、`GET /backups`、`POST /backups/{id}/restore-sandbox`、`POST /backups/{id}/restore` | 備份、還原 | system.update | ✓ |
+| 備份 | `GET｜PUT /backup-settings`、`POST /backups`、`GET /backups`、`GET /backups/{id}/file`、`POST /backups/{id}/restore-sandbox`、`POST /backups/{id}/restore` | 備份、還原 | system.update | ✓ |
 | 稽核 | `GET /audit-log?entity&user&from&to`、`GET /audit-log/verify` | 查詢、驗證雜湊鏈 | system.view | ✓ |
 | 主檔 | `/items`、`/warehouses`、`/stock/*` | 商品、倉庫、庫存 | inventory.* | 商務版 |
 | 營業稅 | `GET /vat/{period}/401`、`/media-file` | 申報書、媒體申報檔 | report.export | 商務版 |

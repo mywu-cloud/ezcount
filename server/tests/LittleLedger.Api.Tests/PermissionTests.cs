@@ -153,6 +153,7 @@ public class PermissionTests : IAsyncLifetime
         { "PUT", "/api/v1/companies/{cid:guid}/backup-settings" },
         { "GET", "/api/v1/companies/{cid:guid}/backups" },
         { "POST", "/api/v1/companies/{cid:guid}/backups" },
+        { "GET", "/api/v1/companies/{cid:guid}/backups/{id:guid}/file" },
         { "POST", "/api/v1/companies/{cid:guid}/backups/{id:guid}/restore-sandbox" },
         { "POST", "/api/v1/companies/{cid:guid}/backups/{id:guid}/restore" },
         { "POST", "/api/v1/tax-params/packages" },

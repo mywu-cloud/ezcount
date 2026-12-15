@@ -324,4 +324,22 @@ public class BackupTests : IAsyncLifetime
         Assert.DoesNotContain(await scope.ServiceProvider.GetRequiredService<SystemDbContext>().AuditLog.Select(a => a.After ?? "").ToListAsync(),
             a => a.Contains("backup-pass-1"));
     }
+
+    [Fact]
+    public async Task A_backup_file_can_be_downloaded_still_encrypted_and_the_export_is_audited()
+    {
+        await SetPasswordAsync();
+        var id = await BackupAsync();
+        var res = await _admin.GetAsync(C($"/backups/{id}/file"));
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var bytes = await res.Content.ReadAsByteArrayAsync();
+        Assert.True(bytes.Length > 100);
+        Assert.DoesNotContain("SQLite format", System.Text.Encoding.ASCII.GetString(bytes)); // never the plain book
+        Assert.EndsWith(".llbak", res.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SystemDbContext>();
+        Assert.True(await db.AuditLog.AnyAsync(a => a.Action == "export" && a.Entity == "backup" && a.EntityId == id.ToString()));
+        Assert.Equal(HttpStatusCode.Forbidden, (await _admin.GetAsync($"/api/v1/companies/{Guid.NewGuid()}/backups/{id}/file")).StatusCode);
+    }
 }

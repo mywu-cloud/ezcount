@@ -523,3 +523,22 @@ export interface LicenseStatus {
   expiresAt: string | null;
   updatesUntil: string | null;
 }
+
+/** A9 備份 (GET /companies/{cid}/backups). */
+export type BackupKind = "manual" | "scheduled" | "pre_restore";
+
+export interface Backup {
+  id: string;
+  createdAt: string;
+  kind: BackupKind;
+  fileName: string;
+  sizeBytes: number;
+  appVersion: string;
+}
+
+export interface BackupSettings {
+  passwordSet: boolean;
+  scheduleEnabled: boolean;
+  lastBackupAt: string | null;
+  folder: string;
+}

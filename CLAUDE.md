@@ -99,6 +99,7 @@ docs/                             規格文件
 - 排程 `ScheduledBackupService` 每小時檢查一次、每天一份；保留規則在 `Core.Backup.BackupPolicy`（只刪排程備份）。測試以 `Backup:SchedulerEnabled=false` 關閉背景排程，直接呼叫 `RunDueAsync`。
 - 沙盒帳套是 `companies.sandbox_of` 不為空的公司：唯讀（409 `SANDBOX_READONLY`，寫入端點要呼叫 `CompanyGuard.EnsureWritableAsync`）、不計入試用版公司數、同一家公司只保留一個。
 - 還原正式帳套前會自動做一份 `pre_restore` 備份，可用它復原。
+- `GET /backups/{id}/file` 下載仍加密的 `.llbak`（稽核 `export`）。前端 `features/backup/BackupPage.tsx`（選單「備份與還原」）；開啟沙盒時 `App` 以 `onOpenCompany` 切換公司（`AppShell` 以公司 id 為 key 重建），沙盒時頂部顯示唯讀提示與「回到正式帳套」。
 
 ## 法規參數（A10）
 

@@ -35,6 +35,7 @@ public static class BackupEndpoints
         group.MapPut("/backup-settings", PutSettingsAsync).RequirePermission(Modules.System, PermissionAction.Update);
         group.MapGet("/backups", ListAsync).RequirePermission(Modules.System, PermissionAction.Update);
         group.MapPost("/backups", CreateAsync).RequirePermission(Modules.System, PermissionAction.Update);
+        group.MapGet("/backups/{id:guid}/file", DownloadAsync).RequirePermission(Modules.System, PermissionAction.Update);
         group.MapPost("/backups/{id:guid}/restore-sandbox", RestoreSandboxAsync).RequirePermission(Modules.System, PermissionAction.Update);
         group.MapPost("/backups/{id:guid}/restore", RestoreAsync).RequirePermission(Modules.System, PermissionAction.Update);
         return app;
@@ -82,6 +83,27 @@ public static class BackupEndpoints
     {
         var record = await backups.CreateAsync(cid, BackupKind.Manual, principal.UserId(), ct);
         return Results.Created($"/api/v1/companies/{cid}/backups/{record.Id}", BackupDto.From(record));
+    }
+
+    /// <summary>
+    /// The encrypted .llbak itself, to keep a copy on a USB drive or NAS (02-architecture 異地備份). It stays
+    /// encrypted with the backup password; downloading is an export and is audited.
+    /// </summary>
+    private static async Task<IResult> DownloadAsync(Guid cid, Guid id, ClaimsPrincipal principal, SystemDbContext db, AuditWriter audit,
+        Data.StorageOptions storage, CancellationToken ct)
+    {
+        var record = await db.Backups.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id && b.CompanyId == cid, ct) ?? throw ApiErrors.NotFound("備份");
+        var path = Path.Combine(storage.BackupDirectory(cid), record.FileName);
+        if (!File.Exists(path))
+            throw new ApiException(StatusCodes.Status409Conflict, "BACKUP_FILE_MISSING", "找不到備份檔",
+                $"備份檔 {record.FileName} 已不在備份資料夾中，可能被移動或刪除。");
+        await db.InWriteTransactionAsync(async () =>
+        {
+            await audit.AppendAsync("export", "backup", record.Id.ToString(), null,
+                new { record.FileName, record.SizeBytes, record.Kind }, companyId: cid, userId: principal.UserId(), ct: ct);
+            return 0;
+        }, ct);
+        return Results.File(path, "application/octet-stream", record.FileName);
     }
 
     private static async Task<IResult> RestoreSandboxAsync(Guid cid, Guid id, ClaimsPrincipal principal, BackupService backups, CancellationToken ct)

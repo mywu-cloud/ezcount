@@ -20,6 +20,7 @@ import { CustomerList } from "../features/receivables/CustomerList";
 import { ReceiptEditor } from "../features/receivables/ReceiptEditor";
 import { ReceiptList } from "../features/receivables/ReceiptList";
 import { HelpPage } from "../features/help/HelpPage";
+import { BackupPage } from "../features/backup/BackupPage";
 import type { HelpTarget } from "../features/help/content";
 import type { FromStatement, PeriodEvent, PeriodEventKind, QuickEntryKind, ReportQuery } from "../api/types";
 import { useSession } from "../session/session";
@@ -42,6 +43,7 @@ export type View =
   | { kind: "withholding" }
   | { kind: "periods" }
   | { kind: "reports"; query: ReportQuery }
+  | { kind: "backup" }
   | { kind: "help" };
 
 /** `pro`: shown only in 專業模式 (簡易模式 hides them from the menu; permissions are unchanged). */
@@ -56,6 +58,7 @@ const MENU: { label: string; view: View; active: View["kind"][]; pro?: boolean }
   { label: "扣繳與補充保費", view: { kind: "withholding" }, active: ["withholding"] },
   { label: "報表", view: { kind: "reports", query: defaultQuery() }, active: ["reports"] },
   { label: "月結關帳", view: { kind: "periods" }, active: ["periods"], pro: true },
+  { label: "備份與還原", view: { kind: "backup" }, active: ["backup"] },
   { label: "使用說明", view: { kind: "help" }, active: ["help"] },
 ];
 
@@ -88,13 +91,15 @@ export function isNewRecord(v: View): boolean {
 interface Props {
   company: Company;
   onSignOut(): void;
+  /** Switches to another company: a sandbox made from a backup, or back to the real books. */
+  onOpenCompany(company: Company): void;
 }
 
 /**
  * Application frame (docs/05-ui-spec.md「外框」): top bar, side menu, work area and the
  * status bar 「連線狀態｜帳套｜會計期間｜法規參數版本｜試用版 已用 N／20 筆｜升級」.
  */
-export function AppShell({ company, onSignOut }: Props) {
+export function AppShell({ company, onSignOut, onOpenCompany }: Props) {
   const api = useApiHealth();
   const { session, call, signOut } = useSession();
   const [trial, setTrial] = useState<TrialStatus | null>(null);
@@ -222,6 +227,12 @@ export function AppShell({ company, onSignOut }: Props) {
     `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`,
   );
 
+  const backToBooks = async () => {
+    if (!company.sandboxOf) return;
+    const { data } = await call<Company>(`/companies/${company.sandboxOf}`);
+    onOpenCompany(data);
+  };
+
   return (
     <div className="shell">
       <header className="shell-topbar">
@@ -267,6 +278,15 @@ export function AppShell({ company, onSignOut }: Props) {
             </Notice>
           </div>
         )}
+        {company.sandboxOf && (
+          <div className="shell-period-notice">
+            <Notice tone="warning">
+              你正在查看從備份還原出來的沙盒帳套「{company.name}」，只能查看，不能修改；正式帳套不受影響。
+              <button type="button" className="btn btn-link" onClick={() => void backToBooks()}>回到正式帳套</button>
+            </Notice>
+          </div>
+        )}
+        {view.kind === "backup" && <BackupPage company={company} onOpenCompany={onOpenCompany} />}
         {view.kind === "customers" && <CustomerList companyId={company.id} />}
         {view.kind === "receipts" && <ReceiptList companyId={company.id} onOpen={(id) => setView({ kind: "receipt-edit", id })} />}
         {view.kind === "receipt-edit" && (
