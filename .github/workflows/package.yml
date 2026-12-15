@@ -246,3 +246,46 @@ jobs:
           name: littleledger-${{ matrix.artifact }}
           path: ${{ runner.temp }}/release/*
           if-no-files-found: error
+
+  # A v* tag also publishes a GitHub Release with fixed file names, so the website's download
+  # links (…/releases/latest/download/LittleLedger-…) always point at the newest version.
+  release:
+    name: release
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: littleledger-*
+          path: dist
+      - name: Rename installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cp "$(find dist/littleledger-windows-x64 -name '*.msi' | head -n1)" out/LittleLedger-windows-x64.msi
+          cp "$(find dist/littleledger-macos-apple-silicon -name '*.dmg' | head -n1)" out/LittleLedger-macos-apple-silicon.dmg
+          cp "$(find dist/littleledger-macos-intel -name '*.dmg' | head -n1)" out/LittleLedger-macos-intel.dmg
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          ls -l out
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<NOTES
+          小帳房 ${TAG#v} 封閉測試版。試用版不限時間，每個帳套可記 20 筆。
+
+          - Windows：LittleLedger-windows-x64.msi（Windows 11 建議，或 Windows 10 22H2）
+          - Mac（Apple 晶片）：LittleLedger-macos-apple-silicon.dmg（macOS 15 以上）
+          - Mac（Intel）：LittleLedger-macos-intel.dmg（macOS 15 以上）
+
+          測試版尚未經 Apple 公證與 Windows 簽章，第一次開啟的方法請見 https://ezacc.pages.dev/#download 。
+          問題回報：https://docs.google.com/forms/d/e/1FAIpQLSd8YC5sOm7AWvikAImnzg4hoWjhX6GI80rgCvMMZJ3CzCuNJg/viewform
+          NOTES
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --title "小帳房 ${TAG#v} 測試版" --notes-file notes.md --verify-tag
