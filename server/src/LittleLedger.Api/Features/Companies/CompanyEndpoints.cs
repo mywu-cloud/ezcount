@@ -161,7 +161,7 @@ public static class CompanyEndpoints
         return Results.Ok(CompanyDto.From(company));
     }
 
-    private static void Apply(Company c, CompanyInput input)
+    internal static void Apply(Company c, CompanyInput input)
     {
         c.Name = input.Name!.Trim();
         c.ShortName = input.ShortName!.Trim();

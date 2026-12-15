@@ -4,6 +4,10 @@ using LittleLedger.Api.Infrastructure;
 using LittleLedger.Core;
 using LittleLedger.Core.Backup;
 using LittleLedger.Core.Domain;
+using LittleLedger.Core.Licensing;
+using LittleLedger.Core.Security;
+using LittleLedger.Core.Serialization;
+using LittleLedger.Core.Trial;
 using LittleLedger.Data;
 using LittleLedger.Data.Backup;
 using LittleLedger.Data.CompanyDb;
@@ -64,6 +68,7 @@ public sealed class BackupService(
         var plain = temp.File("book.db");
         BookFiles.Export(Path.GetFullPath(company.DbLocation), books.GetKey(cid), plain, null);
         var schema = SchemaVersionOf(plain);
+        WriteProfile(plain, company);
         BackupArchive.Write(plain, archive, key, cid, now, kind, ProductInfo.Version, schema);
 
         var record = new BackupRecord
@@ -259,12 +264,242 @@ public sealed class BackupService(
         {
             throw BackupCorrupt();
         }
-        var known = CompanyBooks.KnownMigrations;
+        EnsureKnownSchema(plain);
+        ReadAndStripProfile(plain);
+        return plain;
+    }
+
+    private static void EnsureKnownSchema(string plain)
+    {
         var schema = SchemaVersionOf(plain);
-        if (schema.Length > 0 && !known.Contains(schema))
+        if (schema.Length > 0 && !CompanyBooks.KnownMigrations.Contains(schema))
             throw new ApiException(StatusCodes.Status409Conflict, "BACKUP_TOO_NEW", "備份來自較新版本",
                 "這份備份由較新版的小帳房建立，請先更新程式再還原。");
-        return plain;
+    }
+
+    // ---------- import (.llbak from another computer) ----------
+
+    /// <summary>The longest PBKDF2 run a header may ask for, so a crafted file cannot tie up the server.</summary>
+    private const int MaxIterations = 10_000_000;
+
+    private sealed record CheckedUpload(BackupHeader Header, BackupKey Key, string Archive, string Plain, CompanyInput? Profile);
+
+    /// <summary>Reads the header, derives the key from the password and decrypts once to prove both are right.</summary>
+    private static CheckedUpload CheckUpload(Stream upload, string? password, TempFolder temp)
+    {
+        if (string.IsNullOrEmpty(password))
+            throw new ValidationFailedException(new Dictionary<string, string[]> { ["password"] = ["請輸入建立這份備份時的備份密碼。"] });
+        var archive = temp.File("upload.llbak");
+        using (var f = File.Create(archive)) upload.CopyTo(f);
+
+        BackupHeader header;
+        try
+        {
+            header = BackupArchive.ReadHeader(archive);
+        }
+        catch (Exception e) when (e is BackupFormatException or EndOfStreamException or System.Text.Json.JsonException or FormatException)
+        {
+            throw NotABackup();
+        }
+        if (header.Kdf != "pbkdf2-sha256" || header.Iterations is < 1 or > MaxIterations) throw NotABackup();
+
+        BackupKey key;
+        try
+        {
+            key = BackupKey.FromPassword(password, Convert.FromBase64String(header.Salt), header.Iterations);
+        }
+        catch (FormatException)
+        {
+            throw NotABackup();
+        }
+        var plain = temp.File("import.db");
+        try
+        {
+            BackupArchive.Extract(archive, key, plain);
+        }
+        catch (BackupFormatException)
+        {
+            throw new ValidationFailedException(new Dictionary<string, string[]>
+            {
+                ["password"] = ["備份密碼不正確，或備份檔已損壞。請確認是建立這份備份時設定的備份密碼。"],
+            });
+        }
+        EnsureKnownSchema(plain);
+        var profile = ReadAndStripProfile(plain);
+        return new CheckedUpload(header, key, archive, plain, profile);
+    }
+
+    private static ApiException NotABackup() =>
+        new(StatusCodes.Status422UnprocessableEntity, "BACKUP_INVALID", "不是小帳房備份檔",
+            "請選擇小帳房建立的備份檔（副檔名 .llbak），例如在原電腦「備份與還原」下載的檔案。");
+
+    /// <summary>Copies a checked upload into the company's backup folder and lists it as an imported backup.</summary>
+    private async Task<BackupRecord> RegisterImportAsync(Guid cid, CheckedUpload upload, Guid? userId, bool inTransaction, CancellationToken ct)
+    {
+        var dir = storage.BackupDirectory(cid);
+        Directory.CreateDirectory(dir);
+        var id = Guid.CreateVersion7();
+        var local = TimeZoneInfo.ConvertTime(upload.Header.CreatedAt, BackupPolicy.Taipei);
+        var fileName = $"{local:yyyyMMdd-HHmmss}-imported-{id.ToString("N")[^8..]}.llbak";
+        var path = Path.Combine(dir, fileName);
+        File.Copy(upload.Archive, path);
+        keys.Set(KeyName(cid, upload.Key.KeyId), upload.Key.ToStored());
+
+        var record = new BackupRecord
+        {
+            Id = id,
+            CompanyId = cid,
+            CreatedAt = upload.Header.CreatedAt,
+            CreatedBy = userId,
+            Kind = BackupKind.Imported,
+            FileName = fileName,
+            SizeBytes = new FileInfo(path).Length,
+            Sha256 = await HashAsync(path, ct),
+            KeyId = upload.Key.KeyId,
+            SchemaVersion = upload.Header.SchemaVersion,
+            AppVersion = upload.Header.AppVersion,
+        };
+        async Task<int> Write()
+        {
+            db.Backups.Add(record);
+            await db.SaveChangesAsync(ct);
+            await audit.AppendAsync("import", "backup", id.ToString(), null,
+                new { record.FileName, record.SizeBytes, record.Sha256, backupCreatedAt = upload.Header.CreatedAt, sourceCompany = upload.Profile?.Name },
+                companyId: cid, userId: userId, ct: ct);
+            return 0;
+        }
+        try
+        {
+            if (inTransaction) await Write();
+            else await db.InWriteTransactionAsync(Write, ct);
+        }
+        catch
+        {
+            File.Delete(path);
+            throw;
+        }
+        return record;
+    }
+
+    /// <summary>
+    /// Adds a .llbak to this company's backup list (kind imported) after checking its password. From
+    /// there it can be restored to a sandbox or over the books like any other backup.
+    /// </summary>
+    public async Task<(BackupRecord Record, string? SourceCompany)> ImportAsync(Guid cid, Stream upload, string? password, Guid? userId, CancellationToken ct)
+    {
+        var company = await db.Companies.AsNoTracking().FirstOrDefaultAsync(c => c.Id == cid, ct) ?? throw ApiErrors.NotFound("公司");
+        if (company.SandboxOf is not null) throw CompanyGuard.SandboxReadOnly();
+        using var temp = new TempFolder(storage);
+        var checkedUpload = CheckUpload(upload, password, temp);
+        var record = await RegisterImportAsync(cid, checkedUpload, userId, inTransaction: false, ct);
+        return (record, checkedUpload.Profile?.Name);
+    }
+
+    /// <summary>
+    /// A new computer: creates the company described in the backup with the backed-up books. The
+    /// caller administers it, the backup password carries over, and the file is listed as imported.
+    /// Other users are not in a backup (they live in the system database) and are added again.
+    /// </summary>
+    public async Task<Company> CreateCompanyFromBackupAsync(
+        Stream upload, string? password, Guid userId, Edition edition, LicenseLimits limits, CancellationToken ct)
+    {
+        using var temp = new TempFolder(storage);
+        var checkedUpload = CheckUpload(upload, password, temp);
+        var profile = checkedUpload.Profile ?? throw new ApiException(StatusCodes.Status422UnprocessableEntity, "BACKUP_PROFILE_MISSING",
+            "備份檔沒有公司資料", "這份備份由較早的測試版建立，沒有公司資料。請先建立公司，再到「備份與還原」用「從檔案還原」。");
+        CompanyEndpoints.Validate(profile);
+
+        var id = Guid.CreateVersion7();
+        var bookPath = storage.CompanyBookPath(id);
+        Directory.CreateDirectory(Path.GetDirectoryName(bookPath)!);
+        BookFiles.Export(checkedUpload.Plain, null, bookPath, books.GetOrCreateKey(id));
+        try
+        {
+            return await db.InWriteTransactionAsync(async () =>
+            {
+                var existing = await db.Companies.CountAsync(c => c.SandboxOf == null, ct);
+                TrialGuard.EnsureCanCreateCompany(edition, existing);
+                LicenseGuard.EnsureCanAddBook(limits, existing);
+
+                var now = clock.GetUtcNow();
+                var company = new Company
+                {
+                    Id = id,
+                    Edition = edition,
+                    DbLocation = bookPath,
+                    BackupKeyId = checkedUpload.Key.KeyId,
+                    CreatedAt = now,
+                    CreatedBy = userId,
+                    UpdatedAt = now,
+                    UpdatedBy = userId,
+                };
+                CompanyEndpoints.Apply(company, profile);
+                db.Companies.Add(company);
+                var role = new UserCompanyRole
+                {
+                    UserId = userId, CompanyId = id, RoleId = BuiltInRoles.AdministratorId, CanViewSensitive = true,
+                    CreatedAt = now, CreatedBy = userId, UpdatedAt = now, UpdatedBy = userId,
+                };
+                db.UserCompanyRoles.Add(role);
+                await db.SaveChangesAsync(ct);
+                await audit.AppendAsync("create", "company", id.ToString(), null,
+                    new { company = CompanyDto.From(company), source = "backup" }, companyId: id, userId: userId, ct: ct);
+                await audit.AppendAsync("create", "user_company_role", $"{userId}/{id}", null,
+                    Features.Users.CompanyRoleDto.From(role), companyId: id, userId: userId, ct: ct);
+                await RegisterImportAsync(id, checkedUpload, userId, inTransaction: true, ct);
+                return company;
+            }, ct);
+        }
+        catch
+        {
+            books.DeleteBook(id, bookPath);
+            throw;
+        }
+    }
+
+    // ---------- company profile inside the backup ----------
+
+    /// <summary>
+    /// Company details live in the system database, not in the book, so each backup carries them in an
+    /// extra table of its (encrypted) copy. Restores strip it again before the book is used.
+    /// </summary>
+    private const string ProfileTable = "llbak_company";
+
+    private static void WriteProfile(string plaintextBook, Company c)
+    {
+        var profile = new CompanyInput(c.Name, c.ShortName, c.TaxId, c.TaxRegNo, c.OrgType, c.VatType, c.OwnerName, c.Phone, c.Address,
+            c.FiscalStartMonth, c.StartPeriod, c.EnforceSeparationOfDuties);
+        SqliteSetup.EnsureInitialized();
+        using var conn = new SqliteConnection($"Data Source={plaintextBook};Pooling=False");
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"CREATE TABLE {ProfileTable} (json TEXT NOT NULL); INSERT INTO {ProfileTable} (json) VALUES ($json);";
+        cmd.Parameters.AddWithValue("$json", System.Text.Json.JsonSerializer.Serialize(profile, LedgerJson.Storage));
+        cmd.ExecuteNonQuery();
+    }
+
+    private static CompanyInput? ReadAndStripProfile(string plaintextBook)
+    {
+        SqliteSetup.EnsureInitialized();
+        using var conn = new SqliteConnection($"Data Source={plaintextBook};Pooling=False");
+        conn.Open();
+        using var exists = conn.CreateCommand();
+        exists.CommandText = $"SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = '{ProfileTable}';";
+        if ((long)exists.ExecuteScalar()! == 0) return null;
+        using var read = conn.CreateCommand();
+        read.CommandText = $"SELECT json FROM {ProfileTable} LIMIT 1; ";
+        var json = read.ExecuteScalar() as string;
+        using var drop = conn.CreateCommand();
+        drop.CommandText = $"DROP TABLE {ProfileTable};";
+        drop.ExecuteNonQuery();
+        try
+        {
+            return json is null ? null : System.Text.Json.JsonSerializer.Deserialize<CompanyInput>(json, LedgerJson.Storage);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
     }
 
     private static ApiException BackupCorrupt() =>

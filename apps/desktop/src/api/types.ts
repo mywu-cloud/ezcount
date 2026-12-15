@@ -537,7 +537,7 @@ export interface LicenseStatus {
 }
 
 /** A9 備份 (GET /companies/{cid}/backups). */
-export type BackupKind = "manual" | "scheduled" | "pre_restore";
+export type BackupKind = "manual" | "scheduled" | "pre_restore" | "imported";
 
 export interface Backup {
   id: string;

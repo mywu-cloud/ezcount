@@ -10,6 +10,9 @@ public enum BackupKind
 
     /// <summary>Taken automatically right before a restore replaces the book.</summary>
     PreRestore,
+
+    /// <summary>A .llbak file brought in from elsewhere (another computer, a USB drive).</summary>
+    Imported,
 }
 
 public sealed record BackupInfo(Guid Id, DateTimeOffset CreatedAt, BackupKind Kind);

@@ -4,6 +4,7 @@ export const KIND_LABEL: Record<BackupKind, string> = {
   manual: "手動",
   scheduled: "每日排程",
   pre_restore: "還原前自動備份",
+  imported: "從檔案匯入",
 };
 
 /** 1.2 MB style sizes; backups are small, so KB and MB are enough. */

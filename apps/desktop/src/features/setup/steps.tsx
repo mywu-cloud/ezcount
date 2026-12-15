@@ -7,6 +7,7 @@ import { taxIdError } from "../../lib/taxId";
 import { useSession } from "../../session/session";
 import { Notice, SelectField, TextField } from "../../ui/Form";
 import type { StepProps } from "./SetupWizard";
+import { ImportBackupForm } from "../backup/ImportBackupForm";
 
 /** Enter submits through the footer's primary button (implicit submission clicks it). */
 function StepForm({ children }: { children: ReactNode }) {
@@ -130,8 +131,9 @@ const ORG_TYPES: { value: OrgType; label: string }[] = [
 
 const needsTaxId = (o: OrgType) => o === "company" || o === "firm";
 
-export function CompanyStep({ progress, update, footer }: StepProps) {
+export function CompanyStep({ progress, update, footer, finish }: StepProps) {
   const c = progress.company;
+  const [restoring, setRestoring] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (k: keyof typeof c) => (v: string) => update({ company: { ...c, [k]: v } });
 
@@ -175,6 +177,21 @@ export function CompanyStep({ progress, update, footer }: StepProps) {
         <TextField label="電話" value={c.phone} onValueChange={set("phone")} type="tel" />
         <TextField label="營業地址" value={c.address} onValueChange={set("address")} />
       </div>
+      {!progress.companyId && (
+        <div className="card wizard-subtle">
+          <h2 className="wizard-section-title">換電腦？從備份檔還原</h2>
+          <p>
+            選擇在原電腦「備份與還原」下載的備份檔，輸入當時的備份密碼，就會帶回公司資料、科目與所有帳，不必再走後面的步驟。其他同事的帳號不在備份裡，還原後請到「使用者與權限」重新新增。
+          </p>
+          {restoring ? (
+            <ImportBackupForm<Company> url="/companies/import" submitLabel="從備份檔還原" onDone={(company) => finish(company.id)} />
+          ) : (
+            <div className="wizard-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setRestoring(true)}>選擇備份檔…</button>
+            </div>
+          )}
+        </div>
+      )}
       {footer({ onNext })}
     </StepForm>
   );

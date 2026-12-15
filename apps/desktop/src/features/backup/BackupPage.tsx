@@ -5,6 +5,7 @@ import { saveBlob } from "../../lib/download";
 import { formatRocDateTime } from "../../lib/rocDate";
 import { useSession } from "../../session/session";
 import { Notice } from "../../ui/Form";
+import { ImportBackupForm } from "./ImportBackupForm";
 import { checkBackupPassword, formatSize, KIND_LABEL, restoreWarning } from "./model";
 import "../journal/journal.css";
 import "../quick/quick.css";
@@ -42,6 +43,7 @@ export function BackupPage({ company, onOpenCompany }: Props) {
   const [editingPassword, setEditingPassword] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [importing, setImporting] = useState(false);
   const [restoring, setRestoring] = useState<{ id: string; checked: boolean } | null>(null);
 
   const load = useCallback(() => {
@@ -142,7 +144,7 @@ export function BackupPage({ company, onOpenCompany }: Props) {
     <div className="ar-page backup-page">
       <h1 className="shell-title">備份與還原</h1>
       <p className="shell-empty">
-        備份檔以你設定的備份密碼加密，可以下載到隨身碟或 NAS 另外保存。想確認某份備份的內容，先「還原到沙盒」查看；確定要回到那個時間點，再用「正式還原」。
+        備份檔以你設定的備份密碼加密，可以下載到隨身碟或 NAS 另外保存；在別台電腦用「從檔案還原」加上備份密碼就能取回。想確認某份備份的內容，先「還原到沙盒」查看；確定要回到那個時間點，再用「正式還原」。
       </p>
       {message && (
         <Notice tone={message.tone}>
@@ -300,6 +302,37 @@ export function BackupPage({ company, onOpenCompany }: Props) {
                 })}
               </tbody>
             </table>
+          )}
+        </section>
+      )}
+
+      {settings && (
+        <section aria-labelledby={`${ids}-import`}>
+          <h2 id={`${ids}-import`} className="backup-heading">從檔案還原</h2>
+          <p className="shell-empty">
+            把在其他電腦下載的備份檔加進上面的清單，再用「還原到沙盒」查看或「正式還原」。需要建立那份備份時的備份密碼。
+          </p>
+          {importing ? (
+            <ImportBackupForm<{ backup: Backup; sourceCompany: string | null }>
+              url={`${base}/backups/import`}
+              submitLabel="加入備份清單"
+              onDone={(r) => {
+                setImporting(false);
+                setMessage({
+                  tone: "success",
+                  text:
+                    `已加入 ${formatRocDateTime(r.backup.createdAt)} 的備份` +
+                    (r.sourceCompany ? `（來自「${r.sourceCompany}」）` : "") +
+                    (r.sourceCompany && r.sourceCompany !== company.name ? "。注意：這份備份不是這家公司的資料，正式還原會以它取代「" + company.name + "」目前的帳。" : "。") +
+                    "建議先「還原到沙盒」確認內容。",
+                });
+                load();
+              }}
+            />
+          ) : (
+            <div className="backup-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setImporting(true)}>選擇備份檔…</button>
+            </div>
           )}
         </section>
       )}

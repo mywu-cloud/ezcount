@@ -342,4 +342,82 @@ public class BackupTests : IAsyncLifetime
         Assert.True(await db.AuditLog.AnyAsync(a => a.Action == "export" && a.Entity == "backup" && a.EntityId == id.ToString()));
         Assert.Equal(HttpStatusCode.Forbidden, (await _admin.GetAsync($"/api/v1/companies/{Guid.NewGuid()}/backups/{id}/file")).StatusCode);
     }
+
+    private static MultipartFormDataContent Upload(byte[] file, string? password)
+    {
+        var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(file), "file", "copy.llbak");
+        if (password is not null) form.Add(new StringContent(password), "password");
+        return form;
+    }
+
+    private async Task<byte[]> DownloadAsync(Guid id) => await (await _admin.GetAsync(C($"/backups/{id}/file"))).Content.ReadAsByteArrayAsync();
+
+    [Fact]
+    public async Task A_downloaded_file_can_be_imported_and_restored_to_a_sandbox()
+    {
+        await SetPasswordAsync();
+        var file = await DownloadAsync(await BackupAsync());
+
+        var wrong = await _admin.PostAsync(C("/backups/import"), Upload(file, "not-the-password"));
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        Assert.Contains("備份密碼不正確", (await wrong.ReadJsonAsync()).GetProperty("errors").GetProperty("password")[0].GetString());
+
+        var junk = await _admin.PostAsync(C("/backups/import"), Upload(Encoding.UTF8.GetBytes("hello, not a backup"), "backup-pass-1"));
+        Assert.Equal("BACKUP_INVALID", (await junk.ReadJsonAsync()).GetProperty("code").GetString());
+
+        var res = await _admin.PostAsync(C("/backups/import"), Upload(file, "backup-pass-1"));
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var body = await res.ReadJsonAsync();
+        Assert.Equal("imported", body.GetProperty("backup").GetProperty("kind").GetString());
+        Assert.False(string.IsNullOrEmpty(body.GetProperty("sourceCompany").GetString()));
+        var importedId = body.GetProperty("backup").GetProperty("id").GetGuid();
+
+        var sandbox = (await _admin.PostOkAsync(C($"/backups/{importedId}/restore-sandbox"), new { })).GetProperty("sandboxCompanyId").GetGuid();
+        Assert.NotEmpty(await AccountsAsync(sandbox));
+    }
+
+    [Fact]
+    public async Task A_new_computer_gets_the_company_back_from_a_backup_file()
+    {
+        await SetPasswordAsync();
+        await AddAccountAsync("1119", "零用金二");
+        var file = await DownloadAsync(await BackupAsync());
+        var company = await (await _admin.GetAsync($"/api/v1/companies/{Cid}")).ReadJsonAsync();
+
+        using var other = new ApiFactory();
+        var admin = await other.CreateAdminClientAsync(withCompany: false);
+        var res = await admin.PostAsync("/api/v1/companies/import", Upload(file, "backup-pass-1"));
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var created = await res.ReadJsonAsync();
+        var newId = created.GetProperty("id").GetGuid();
+        Assert.NotEqual(Cid, newId);
+        Assert.Equal(company.GetProperty("name").GetString(), created.GetProperty("name").GetString());
+        Assert.Equal(company.GetProperty("taxId").GetString(), created.GetProperty("taxId").GetString());
+
+        var accounts = (await (await admin.GetAsync($"/api/v1/companies/{newId}/accounts?includeInactive=true")).ReadJsonAsync()).EnumerateArray().ToList();
+        Assert.Contains(accounts, a => a.GetProperty("name").GetString() == "零用金二");
+
+        // The backup password carried over, and the file is listed as imported.
+        var settings = await (await admin.GetAsync($"/api/v1/companies/{newId}/backup-settings")).ReadJsonAsync();
+        Assert.True(settings.GetProperty("passwordSet").GetBoolean());
+        var list = (await (await admin.GetAsync($"/api/v1/companies/{newId}/backups")).ReadJsonAsync()).EnumerateArray().ToList();
+        Assert.Equal("imported", Assert.Single(list).GetProperty("kind").GetString());
+        Assert.Equal(HttpStatusCode.Created, (await admin.PostAsync($"/api/v1/companies/{newId}/backups", JsonContent.Create(new { }))).StatusCode);
+
+        // Trial: one company only.
+        var again = await admin.PostAsync("/api/v1/companies/import", Upload(file, "backup-pass-1"));
+        Assert.Equal(HttpStatusCode.PaymentRequired, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task Restored_books_do_not_keep_the_company_profile_table()
+    {
+        await SetPasswordAsync();
+        var id = await BackupAsync();
+        await _admin.PostOkAsync(C($"/backups/{id}/restore"), new { confirm = true });
+        await using var book = await OpenBookAsync(Cid);
+        var tables = await book.Database.SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table'").ToListAsync();
+        Assert.DoesNotContain("llbak_company", tables);
+    }
 }

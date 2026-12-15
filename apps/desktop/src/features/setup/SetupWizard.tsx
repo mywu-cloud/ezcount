@@ -22,6 +22,8 @@ export interface StepProps {
   update(patch: Partial<WizardProgress>): void;
   /** Runs the step's work, then moves on when it returns true. */
   footer(options: { onNext(): Promise<boolean> | boolean; nextLabel?: string; extra?: ReactNode }): ReactNode;
+  /** Ends the wizard early: the company came back from a backup file, so steps 4–8 are not needed. */
+  finish(companyId: string): void;
 }
 
 const HELP: Record<number, { title: string; body: ReactNode }> = {
@@ -35,7 +37,7 @@ const HELP: Record<number, { title: string; body: ReactNode }> = {
   },
   3: {
     title: "統一編號",
-    body: "公司與商號請輸入營業登記上的 8 碼統一編號，系統會用財政部的檢查碼規則檢查。執行業務者與個人可以不填。",
+    body: "公司與商號請輸入營業登記上的 8 碼統一編號，系統會用財政部的檢查碼規則檢查。執行業務者與個人可以不填。換電腦時，可以改用下方的「從備份檔還原」，帶回原本的公司資料與帳。",
   },
   4: {
     title: "啟用月份",
@@ -130,7 +132,7 @@ export function SetupWizard({ initial, edition, onFinished, onSavedForLater }: P
     onSavedForLater();
   };
 
-  const props: StepProps = { progress, edition, update, footer };
+  const props: StepProps = { progress, edition, update, footer, finish: onFinished };
   const help = HELP[progress.step];
 
   return (

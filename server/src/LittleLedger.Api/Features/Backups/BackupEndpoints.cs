@@ -25,6 +25,9 @@ public sealed record SandboxResult(Guid SandboxCompanyId, string Name);
 
 public sealed record RestoreResult(Guid PreRestoreBackupId);
 
+/// <summary>The imported backup and the company name stored in it (null for backups made before names were kept).</summary>
+public sealed record ImportResult(BackupDto Backup, string? SourceCompany);
+
 /// <summary>Backups per company (04-api.md 備份, system.update). Sandboxes cannot be backed up or changed.</summary>
 public static class BackupEndpoints
 {
@@ -35,10 +38,47 @@ public static class BackupEndpoints
         group.MapPut("/backup-settings", PutSettingsAsync).RequirePermission(Modules.System, PermissionAction.Update);
         group.MapGet("/backups", ListAsync).RequirePermission(Modules.System, PermissionAction.Update);
         group.MapPost("/backups", CreateAsync).RequirePermission(Modules.System, PermissionAction.Update);
+        group.MapPost("/backups/import", ImportAsync).RequirePermission(Modules.System, PermissionAction.Update);
         group.MapGet("/backups/{id:guid}/file", DownloadAsync).RequirePermission(Modules.System, PermissionAction.Update);
         group.MapPost("/backups/{id:guid}/restore-sandbox", RestoreSandboxAsync).RequirePermission(Modules.System, PermissionAction.Update);
         group.MapPost("/backups/{id:guid}/restore", RestoreAsync).RequirePermission(Modules.System, PermissionAction.Update);
+        // A new computer: a company made from a backup file (the setup wizard's 「從備份檔還原」).
+        app.MapPost("/api/v1/companies/import", CreateFromBackupAsync).WithTags("Backups")
+            .RequirePermission(Modules.System, PermissionAction.Update, PermissionScope.AnyCompany, allowWhenNoCompanies: true);
         return app;
+    }
+
+    /// <summary>multipart: <c>file</c> (.llbak) and <c>password</c> (the backup password it was made with).</summary>
+    private static async Task<(Stream File, string? Password)> ReadUploadAsync(HttpRequest request, CancellationToken ct)
+    {
+        var form = request.HasFormContentType ? await request.ReadFormAsync(ct) : null;
+        var file = form?.Files["file"];
+        if (file is null || file.Length == 0)
+            throw new ValidationFailedException(new Dictionary<string, string[]> { ["file"] = ["請選擇備份檔（.llbak）。"] });
+        return (file.OpenReadStream(), form!["password"].ToString());
+    }
+
+    private static async Task<IResult> ImportAsync(Guid cid, HttpRequest request, ClaimsPrincipal principal, BackupService backups, CancellationToken ct)
+    {
+        var (file, password) = await ReadUploadAsync(request, ct);
+        await using (file)
+        {
+            var (record, source) = await backups.ImportAsync(cid, file, password, principal.UserId(), ct);
+            return Results.Created($"/api/v1/companies/{cid}/backups/{record.Id}", new ImportResult(BackupDto.From(record), source));
+        }
+    }
+
+    private static async Task<IResult> CreateFromBackupAsync(
+        HttpRequest request, ClaimsPrincipal principal, BackupService backups, IEditionProvider editions, HttpResponse response, CancellationToken ct)
+    {
+        var (file, password) = await ReadUploadAsync(request, ct);
+        await using (file)
+        {
+            var company = await backups.CreateCompanyFromBackupAsync(file, password, principal.RequiredUserId(),
+                await editions.GetCurrentEditionAsync(ct), await editions.GetLimitsAsync(ct), ct);
+            Versioning.SetETag(response, company.Version);
+            return Results.Created($"/api/v1/companies/{company.Id}", CompanyDto.From(company));
+        }
     }
 
     private static async Task<IResult> GetSettingsAsync(Guid cid, SystemDbContext db, Data.StorageOptions storage, CancellationToken ct)
