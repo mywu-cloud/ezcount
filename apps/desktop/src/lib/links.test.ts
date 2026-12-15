@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import rust from "../../src-tauri/src/links.rs?raw";
 import { describe, expect, it, vi } from "vitest";
 
 const invoke = vi.fn();
@@ -10,7 +10,7 @@ describe("feedback form", () => {
     await openFeedbackForm();
     expect(invoke).toHaveBeenCalledWith("open_feedback_form");
     // The Rust command opens its own copy of the address: keep the two the same.
-    expect(readFileSync(new URL("../../src-tauri/src/links.rs", import.meta.url), "utf8")).toContain(FEEDBACK_FORM_URL);
+    expect(rust).toContain(FEEDBACK_FORM_URL);
     expect(FEEDBACK_FORM_URL).toMatch(/^https:\/\/docs\.google\.com\/forms\/d\/e\/[\w-]+\/viewform$/);
   });
 });
