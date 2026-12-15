@@ -97,7 +97,13 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          if [ -z "$APPLE_CERTIFICATE" ]; then echo "No APPLE_CERTIFICATE secret; building unsigned DMG."; exit 0; fi
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            # Without a Developer ID, sign ad hoc: a downloaded app with no signature at all is reported as
+            # "已損毀" with no way to open it; ad hoc signed, Gatekeeper offers 「強制打開」 instead.
+            echo "No APPLE_CERTIFICATE secret; building an ad hoc signed DMG."
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+            exit 0
+          fi
           # The Tauri CLI imports the certificate, signs (sidecar included) and notarizes when these are set.
           for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
             if [ -n "${!v}" ]; then echo "$v=${!v}" >> "$GITHUB_ENV"; fi
@@ -205,6 +211,8 @@ jobs:
           install_dmg "$(ls "$RUNNER_TEMP"/release/*.dmg | head -1)"
           # Built for this runner's architecture, refusing macOS older than 15 (the .NET 10 minimum).
           app="$apps/小帳房.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | grep -E "Signature|Authority|TeamIdentifier"
           minos=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app/Contents/Info.plist")
           [ "$minos" = "15.0" ] || { echo "LSMinimumSystemVersion is $minos, expected 15.0"; exit 1; }
           for bin in littleledger littleledger-server; do
