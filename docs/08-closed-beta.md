@@ -93,4 +93,4 @@
 ## 發版
 
 1. `node tools/version.mjs set x.y.z`（同時改桌面、Rust、API 的版本號），commit。
-2. 推送 `vx.y.z` 標籤，`Package` 產出安裝檔並跑完上述安裝與升級測試。
+2. 推送 `vx.y.z` 標籤，或在 GitHub › Actions › Package › Run workflow 填「要發佈的版本標籤」`vx.y.z`。`Package` 產出安裝檔、跑完上述安裝與升級測試，再建立公開的 GitHub Release（固定檔名，官網 ezcount.pages.dev 的下載按鈕自動指向最新版）。

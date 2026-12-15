@@ -9,6 +9,11 @@ name: Package
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "要發佈的版本標籤，例如 v0.1.0（留空只建置、不發佈）；必須和程式版本號一致"
+        required: false
+        default: ""
   push:
     tags: ["v*"]
 
@@ -252,11 +257,25 @@ jobs:
   release:
     name: release
     needs: package
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - name: Check the tag matches the program version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node src/tools/version.mjs get)"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::標籤 $TAG 與程式版本 v$version 不一致。請先用 tools/version.mjs set 改版本號。"
+            exit 1
+          fi
       - uses: actions/download-artifact@v4
         with:
           pattern: littleledger-*
@@ -274,7 +293,6 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         shell: bash
         run: |
           set -euo pipefail
@@ -288,4 +306,4 @@ jobs:
           測試版尚未經 Apple 公證與 Windows 簽章，第一次開啟的方法請見 https://ezcount.pages.dev/#download 。
           問題回報：https://docs.google.com/forms/d/e/1FAIpQLSd8YC5sOm7AWvikAImnzg4hoWjhX6GI80rgCvMMZJ3CzCuNJg/viewform
           NOTES
-          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --title "小帳房 ${TAG#v} 測試版" --notes-file notes.md --verify-tag
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --title "小帳房 ${TAG#v} 測試版" --notes-file notes.md --target "$GITHUB_SHA"

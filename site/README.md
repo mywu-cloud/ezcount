@@ -11,7 +11,7 @@
 
 ## 下載連結
 
-下載按鈕連到 `https://github.com/mywu-cloud/ezcount/releases/latest/download/LittleLedger-…`。推 `v*` 標籤時，`Package` 工作流程的 `release` 工作會建立 GitHub Release，並用固定檔名上傳三個安裝檔與 `SHA256SUMS.txt`，所以官網不必跟著版本號修改。
+下載按鈕連到 `https://github.com/mywu-cloud/ezcount/releases/latest/download/LittleLedger-…`。推 `v*` 標籤，或在 GitHub › Actions › Package › Run workflow 填「要發佈的版本標籤」（例如 `v0.1.0`，須與程式版本號一致）時，`Package` 工作流程的 `release` 工作會建立 GitHub Release，並用固定檔名上傳三個安裝檔與 `SHA256SUMS.txt`，所以官網不必跟著版本號修改。
 
 ## 修改內容
 
