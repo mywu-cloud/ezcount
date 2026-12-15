@@ -24,6 +24,21 @@
   - macOS 第一次開啟會被 Gatekeeper 擋下：在「系統設定 → 隱私權與安全性」按「強制打開」，或在 Finder 對 App 按右鍵選「打開」。
   - 這兩個提示請在回報時註明有沒有出現，簽章後要再測一次確認消失。
 
+## 測試授權（筆數不限、有期限）
+
+封閉測試發給每位測試者一份授權檔，匯入後就沒有 20 筆限制，到期自動回到試用版（資料保留，只是不能再新增）。
+
+- 簽發者（維護者）在自己的電腦，用保管在 repo 外的私鑰 `license-signing.pem`（Key id `dev-2026-12-15`）簽發：
+  ```
+  node license.mjs issue ~/.littleledger-keys/beta/license-signing.pem dev-2026-12-15 \
+    --licensee "測試者姓名" --seats 3 --books 1 --expires 2027-03-31 \
+    --id LL-BETA-0001 --out ~/Desktop/beta-0001.lllic
+  ```
+  每份授權用不同的 `--id`（LL-BETA-0001、0002…），稽核日誌的 `license_activated` 會記下是哪一份。
+- 測試者：登入後按狀態列「升級」→「匯入授權檔」選 `.lllic`（需系統管理員）。狀態列不再顯示筆數即成功。
+- `license.mjs` 只要 Node.js 22 以上，可從 repo 的 `tools/license/` 單獨下載使用。
+- 私鑰遺失就無法再簽發，需重新產生金鑰並重建安裝檔，已發出的授權也會失效；請另外備份到離線位置，不要放雲端硬碟。
+
 ## 測試前
 
 - 請用**測試資料**，不要輸入真實的身分證號、銀行帳號或客戶資料。

@@ -16,8 +16,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+// The repository is two levels up only when this file sits in a git checkout; a copy downloaded on
+// its own (e.g. to ~/Downloads) has no repository to protect.
+const candidate = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const repoRoot = existsSync(join(candidate, ".git")) ? candidate : null;
 const insideRepo = (path) => {
+  if (!repoRoot) return false;
   const rel = relative(repoRoot, resolve(path));
   return rel === "" || (!rel.startsWith("..") && !rel.startsWith("/") && !/^[A-Za-z]:/.test(rel));
 };

@@ -99,7 +99,13 @@ public class LicenseFileTests
     }
 
     [Fact]
-    public void Production_keys_are_empty_until_the_publisher_adds_one() => Assert.Empty(LicenseSigningKeys.Production);
+    public void Production_keys_are_raw_ed25519_public_keys()
+    {
+        Assert.NotEmpty(LicenseSigningKeys.Production);
+        Assert.All(LicenseSigningKeys.Production, k => Assert.Equal(32, k.Value.Length));
+        // The closed beta licences are signed with this key; removing it would turn every tester back into a trial.
+        Assert.Contains("dev-2026-12-15", LicenseSigningKeys.Production.Keys);
+    }
 
     [Fact]
     public void Seats_and_books_are_limited_only_when_licensed()
