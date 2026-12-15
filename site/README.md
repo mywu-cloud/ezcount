@@ -1,11 +1,11 @@
-# ezacc.pages.dev 官網
+# ezcount.pages.dev 官網
 
 純靜態頁（沒有建置步驟）：`index.html`、`site.css`、`site.js`、`_headers`（Cloudflare Pages 的安全標頭與 CSP）、`og.png`（分享預覽圖）。
 
 ## 部署到 Cloudflare Pages（一次設定）
 
 1. Cloudflare 主控台 › Workers & Pages › 建立 › Pages › 連結 Git，選 `mywu-cloud/ezcount`。
-2. 專案名稱 `ezacc`（網址就是 ezacc.pages.dev），正式分支 `main`。
+2. 專案名稱 `ezcount`（`ezacc` 已被他人使用；網址 ezcount.pages.dev），正式分支 `main`。
 3. 架構預設「None」，建置指令留空，**建置輸出目錄填 `site`**。
 4. 設定 › 建置 › 建置監看路徑（Build watch paths）加入 `site/*`，只有改到官網才重新部署。
 

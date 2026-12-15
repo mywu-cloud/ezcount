@@ -285,7 +285,7 @@ jobs:
           - Mac（Apple 晶片）：LittleLedger-macos-apple-silicon.dmg（macOS 15 以上）
           - Mac（Intel）：LittleLedger-macos-intel.dmg（macOS 15 以上）
 
-          測試版尚未經 Apple 公證與 Windows 簽章，第一次開啟的方法請見 https://ezacc.pages.dev/#download 。
+          測試版尚未經 Apple 公證與 Windows 簽章，第一次開啟的方法請見 https://ezcount.pages.dev/#download 。
           問題回報：https://docs.google.com/forms/d/e/1FAIpQLSd8YC5sOm7AWvikAImnzg4hoWjhX6GI80rgCvMMZJ3CzCuNJg/viewform
           NOTES
           gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --title "小帳房 ${TAG#v} 測試版" --notes-file notes.md --verify-tag
