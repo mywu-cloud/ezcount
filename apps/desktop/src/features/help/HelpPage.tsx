@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { PRODUCT_VERSION } from "../../app/product";
 import { Logo } from "../../ui/Logo";
+import { openFeedbackForm } from "../../lib/links";
 import type { HelpTarget } from "./content";
 import { searchHelp } from "./model";
 import "./help.css";
@@ -22,6 +23,9 @@ export function HelpPage({ onGo, version }: { onGo(target: HelpTarget): void; ve
           <h1 className="shell-title">使用說明與常見問題</h1>
           <p className="shell-empty">版本 {version ?? PRODUCT_VERSION}　·　隨時按 F1 回到這一頁</p>
         </div>
+        <button type="button" className="btn btn-secondary help-feedback" onClick={() => void openFeedbackForm().catch(() => undefined)}>
+          回報問題或意見
+        </button>
       </div>
 
       <div className="field help-search">

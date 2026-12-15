@@ -6,6 +6,7 @@
 
 .help-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4);
 }
@@ -103,4 +104,8 @@
   justify-content: flex-end;
   margin-bottom: var(--space-2);
   z-index: 1;
+}
+
+.help-feedback {
+  margin-left: auto;
 }
