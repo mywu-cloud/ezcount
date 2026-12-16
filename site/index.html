@@ -44,7 +44,7 @@
     <p class="lead">收支卡片自動產生傳票，報表、扣繳、銀行對帳一次做好。資料加密存在你的電腦，不訂閱也永遠看得到。</p>
     <div class="actions">
       <a class="btn btn-primary btn-lg" href="#download">免費下載測試版</a>
-      <a class="btn btn-secondary btn-lg" href="#demo">免安裝，線上試一筆</a>
+      <a class="btn btn-secondary btn-lg" href="#demo">免安裝，線上體驗</a>
     </div>
     <p class="fine">試用版不限時間，可記 20 筆　·　Windows 11、macOS 15 以上</p>
   </div>
@@ -123,27 +123,67 @@
   </div>
 </section>
 
-<section id="demo" class="wrap section demo">
-  <div class="demo-text">
-    <h2>不想安裝？在瀏覽器裡試一筆</h2>
-    <p>右邊是收支記帳卡片的簡化版：選收入或支出、類別，用數字鍵輸入金額，看小帳房自動產生的分錄。這裡只在你的瀏覽器裡計算，不會傳送或儲存任何資料。</p>
-    <p>想看完整的傳票、報表與對帳，請下載測試版，試用版不限時間。</p>
-    <a class="btn btn-primary" href="#download">下載測試版</a>
+<section id="demo" class="wrap section">
+  <div class="demo-intro">
+    <h2>不想安裝？在瀏覽器裡試試看</h2>
+    <p>這是小帳房「收支記帳」的簡化版：記幾筆收入支出，看程式自動產生的傳票與本月損益表。也可以一鍵載入咖啡工作室的範例資料。所有計算只在你的瀏覽器裡進行，不會傳送或儲存，重新整理就清除。</p>
   </div>
-  <div class="demo-card" id="quick">
-    <div class="seg" role="group" aria-label="收入或支出">
-      <button type="button" data-kind="income" aria-pressed="false">收入</button>
-      <button type="button" data-kind="expense" aria-pressed="true">支出</button>
+
+  <div class="app" id="app">
+    <div class="app-bar">
+      <div role="tablist" aria-label="線上體驗" class="app-tabs" id="tabs">
+        <button type="button" role="tab" id="tab-entry" aria-controls="panel-entry" aria-selected="true">記一筆</button>
+        <button type="button" role="tab" id="tab-list" aria-controls="panel-list" aria-selected="false" tabindex="-1">紀錄</button>
+        <button type="button" role="tab" id="tab-journal" aria-controls="panel-journal" aria-selected="false" tabindex="-1">傳票</button>
+        <button type="button" role="tab" id="tab-report" aria-controls="panel-report" aria-selected="false" tabindex="-1">損益表</button>
+      </div>
+      <span class="trial" id="trial" aria-live="polite">已記 0／20 筆</span>
     </div>
-    <div class="cats" role="group" aria-label="類別" id="cats"></div>
-    <div class="amount" aria-live="polite">NT$ <span id="amount">1,280</span></div>
-    <div class="keys" id="keys"></div>
-    <div class="preview">
-      <small>分錄預覽</small>
-      <div class="line"><span>借　<b id="debit">文具用品</b></span><span class="num" id="dAmt">1,280</span></div>
-      <div class="line indent"><span>貸　<b id="credit">現金</b></span><span class="num" id="cAmt">1,280</span></div>
+
+    <div role="tabpanel" id="panel-entry" aria-labelledby="tab-entry" class="panel entry">
+      <div class="entry-fields">
+        <div class="seg" role="group" aria-label="收入或支出">
+          <button type="button" data-kind="income" aria-pressed="false">收入</button>
+          <button type="button" data-kind="expense" aria-pressed="true">支出</button>
+        </div>
+        <fieldset class="chips"><legend>類別</legend><div id="cats"></div></fieldset>
+        <fieldset class="chips"><legend>付款方式</legend><div id="methods"></div></fieldset>
+        <div class="fields">
+          <label>日期（民國）<input type="text" id="date" inputmode="numeric" autocomplete="off" placeholder="115/12/05" required></label>
+          <label>摘要（可不填）<input type="text" id="memo" maxlength="40" placeholder="例如：12 月店租"></label>
+        </div>
+      </div>
+      <div class="entry-amount" id="pad">
+        <div class="amount" aria-live="polite">NT$ <span id="amount">1,280</span></div>
+        <div class="keys" id="keys"></div>
+        <div class="preview">
+          <small>自動產生的分錄（<span id="vtype">支出傳票</span>）</small>
+          <div class="line"><span>借　<b id="debit">文具用品</b></span><span class="num" id="dAmt">1,280</span></div>
+          <div class="line indent"><span>貸　<b id="credit">現金</b></span><span class="num" id="cAmt">1,280</span></div>
+        </div>
+        <button type="button" class="btn btn-primary save" id="save">記下這筆</button>
+        <p class="msg" id="msg" role="status"></p>
+      </div>
+    </div>
+
+    <div role="tabpanel" id="panel-list" aria-labelledby="tab-list" class="panel" hidden>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary" id="sample">載入範例資料</button>
+        <button type="button" class="btn btn-link" id="clear">全部清除</button>
+      </div>
+      <div id="list"></div>
+    </div>
+
+    <div role="tabpanel" id="panel-journal" aria-labelledby="tab-journal" class="panel" hidden>
+      <p class="note">每記一筆，小帳房就產生一張已過帳的傳票，傳票號碼依月份連號。作廢的傳票保留原號碼，不計入報表。</p>
+      <div id="journal"></div>
+    </div>
+
+    <div role="tabpanel" id="panel-report" aria-labelledby="tab-report" class="panel" hidden>
+      <div id="report"></div>
     </div>
   </div>
+  <p class="fine demo-fine">正式程式另有專業傳票、客戶與收款、銀行對帳、扣繳、資產負債表、PDF 與 Excel 匯出。<a href="#download">下載測試版</a>，試用版不限時間。</p>
 </section>
 
 <section id="download" class="dark">
@@ -187,7 +227,7 @@
   <details><summary>記滿 20 筆後資料會不見嗎？</summary><p>不會。查詢、列印、匯出、修改草稿照常，只是不能再新增；匯入授權檔後就能繼續記帳，資料原樣保留。</p></details>
   <details><summary>資料存在哪裡？安全嗎？</summary><p>存在你自己的電腦，不會上傳。每家公司一個加密帳套檔，金鑰由 Windows 或 macOS 保管；身分證號、銀行帳號另外再加密。</p></details>
   <details><summary>能申報營業稅 401、開電子發票嗎？</summary><p>目前還不行，這些屬於商務版模組，正在規劃中。</p></details>
-  <details><summary>網頁上的試算會保存我輸入的數字嗎？</summary><p>不會。那張卡片只在你的瀏覽器裡計算，不會傳送到任何地方。</p></details>
+  <details><summary>線上體驗會保存我輸入的資料嗎？</summary><p>不會。線上體驗只在你的瀏覽器裡計算，不會傳送到任何地方，重新整理或關閉頁面就清除。</p></details>
   <details><summary>遇到問題或有建議？</summary><p>請填寫<a href="https://docs.google.com/forms/d/e/1FAIpQLSd8YC5sOm7AWvikAImnzg4hoWjhX6GI80rgCvMMZJ3CzCuNJg/viewform" rel="noopener">問題回報、意見回饋與詢問表單</a>，程式內「使用說明」也有同一個連結。</p></details>
 </section>
 </main>

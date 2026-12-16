@@ -16,5 +16,5 @@
 ## 修改內容
 
 - 文字與程式內「使用說明」一致；只寫這一版做得到的事。
-- 線上試一筆（`site.js`）的類別與科目對照要和 `Core.Accounting.QuickEntryRules` 一致。
+- 線上體驗（`site.js`）：記一筆、紀錄（作廢、範例資料）、傳票、損益表四個頁籤，資料只在記憶體、20 筆上限同試用版。類別、付款方式與科目對照要和 `Core.Accounting.QuickEntryRules` 一致；單號 `Q`＋西元年月＋4 碼、傳票號同 `JournalEngine.NextEntryNumber`；金額用 BigInt，負數用括號。
 - CSP 不允許行內 `style` 屬性與行內腳本：樣式寫在 `site.css`，動態樣式用 `element.style`。
