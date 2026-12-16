@@ -82,18 +82,27 @@
 
   function nextNumbers(date) {
     var ym = date.slice(0, 4) + date.slice(5, 7);
-    var seq = records.filter(function (r) { return r.entryNo.slice(0, 6) === ym; }).length + 1;
+    var seq = 1;
+    records.forEach(function (r) {
+      if (r.entryNo.slice(0, 6) === ym) seq = Math.max(seq, Number(r.entryNo.slice(6)) + 1);
+    });
     return { docNo: "Q" + ym + pad(seq, 4), entryNo: ym + pad(seq, 4) };
   }
 
-  function add(kind, catIndex, method, digits, date, memo) {
+  function add(kind, catIndex, method, digits, date, memo, sample) {
     var p = posting(kind, catIndex, method);
     var n = nextNumbers(date);
     records.push({
       docNo: n.docNo, entryNo: n.entryNo, date: date, kind: kind, label: p.label, debit: p.debit, credit: p.credit,
-      type: p.type, amount: BigInt(digits), memo: memo || p.label, method: method, voided: false,
+      type: p.type, amount: BigInt(digits), memo: memo || p.label, method: method, voided: false, sample: !!sample,
     });
   }
+
+  // Sample rows are for looking around only: they do not use up the 20-entry allowance.
+  function ownCount() {
+    return records.filter(function (r) { return !r.sample; }).length;
+  }
+  var keepSamples = false; // the visitor chose to record on top of the samples
 
   // ---------- 記一筆 ----------
   var catsEl = document.getElementById("cats");
@@ -140,9 +149,11 @@
     document.getElementById("vtype").textContent = p.type;
     document.getElementById("dAmt").textContent = text;
     document.getElementById("cAmt").textContent = text;
-    var full = records.length >= LIMIT;
+    var own = ownCount();
+    var samples = records.length - own;
+    var full = own >= LIMIT;
     saveEl.disabled = full;
-    document.getElementById("trial").textContent = "已記 " + records.length + "／" + LIMIT + " 筆";
+    document.getElementById("trial").textContent = "已記 " + own + "／" + LIMIT + " 筆" + (samples ? "（另有 " + samples + " 筆範例）" : "");
     document.getElementById("trial").classList.toggle("full", full);
     if (full) msgEl.textContent = "已記滿 20 筆，和試用版一樣不能再新增。正式程式匯入授權檔後就能繼續記帳，資料原樣保留。";
   }
@@ -177,7 +188,7 @@
   });
 
   saveEl.addEventListener("click", function () {
-    if (records.length >= LIMIT) return;
+    if (ownCount() >= LIMIT) return;
     if (!form.digits || BigInt(form.digits) === 0n) {
       msgEl.textContent = "請輸入金額，金額必須大於 0。";
       return;
@@ -186,6 +197,10 @@
     if (!iso) {
       msgEl.textContent = "日期格式不正確，請用民國年，例如 115/12/05。";
       dateEl.focus();
+      return;
+    }
+    if (!keepSamples && records.some(function (r) { return r.sample; })) {
+      askAboutSamples(function () { saveEl.click(); });
       return;
     }
     add(form.kind, form.cat, form.method, form.digits, iso, memoEl.value.trim());
@@ -197,8 +212,42 @@
     renderAll();
   });
 
+  // First own entry while samples are loaded: clear them, or keep them and count both.
+  function askAboutSamples(then) {
+    var box = el("div", "ask");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "範例資料仍在");
+    box.appendChild(el("p", null, "範例資料仍在。要先清除範例，只留下你自己記的嗎？"));
+    var clear = el("button", "btn btn-primary", "清除範例");
+    var keep = el("button", "btn btn-secondary", "保留一起算");
+    clear.type = keep.type = "button";
+    clear.addEventListener("click", function () {
+      removeSamples();
+      msgEl.textContent = "";
+      then();
+    });
+    keep.addEventListener("click", function () {
+      keepSamples = true;
+      msgEl.textContent = "";
+      then();
+    });
+    var row = el("div", "ask-actions");
+    row.appendChild(clear);
+    row.appendChild(keep);
+    box.appendChild(row);
+    msgEl.replaceChildren(box);
+    clear.focus();
+  }
+
+  function removeSamples() {
+    records = records.filter(function (r) { return !r.sample; });
+    keepSamples = false;
+    renumber();
+  }
+
   // ---------- 紀錄 ----------
   function renderList() {
+    document.getElementById("clear-sample").hidden = !records.some(function (r) { return r.sample; });
     var box = document.getElementById("list");
     if (!records.length) {
       box.replaceChildren(el("p", "note", "還沒有紀錄。到「記一筆」記一筆，或按「載入範例資料」。"));
@@ -208,10 +257,12 @@
     table.setAttribute("aria-label", "收支紀錄");
     table.innerHTML = "<thead><tr><th scope=\"col\">日期</th><th scope=\"col\">單號</th><th scope=\"col\">類別</th><th scope=\"col\">摘要</th><th scope=\"col\" class=\"r\">金額</th><th scope=\"col\"><span class=\"visually-hidden\">操作</span></th></tr></thead>";
     var body = el("tbody");
-    records.slice().reverse().forEach(function (r) {
+    byNumberDesc().forEach(function (r) {
       var tr = el("tr", r.voided ? "void" : null);
       tr.appendChild(el("td", null, roc(r.date)));
-      tr.appendChild(el("td", "mono", r.docNo));
+      var no = el("td", "mono", r.docNo);
+      if (r.sample) no.appendChild(el("span", "badge sample", "範例"));
+      tr.appendChild(no);
       tr.appendChild(el("td", null, (r.kind === "income" ? "收入・" : "支出・") + r.label));
       tr.appendChild(el("td", null, r.memo));
       tr.appendChild(el("td", "r num", fmt(r.amount)));
@@ -233,7 +284,7 @@
     table.appendChild(body);
     box.replaceChildren(
       table,
-      el("p", "note", "已過帳的紀錄不能刪除，只能作廢（保留單號、不計入報表），作廢的也算在 20 筆裡，和正式程式相同。"),
+      el("p", "note", "已過帳的紀錄不能刪除，只能作廢（保留單號、不計入報表），作廢的也算在 20 筆裡，和正式程式相同。範例資料不佔 20 筆。"),
     );
   }
 
@@ -245,11 +296,17 @@
   });
   document.getElementById("sample").addEventListener("click", loadSample);
 
+  function byNumberDesc() {
+    return records.slice().sort(function (a, b) { return a.entryNo < b.entryNo ? 1 : a.entryNo > b.entryNo ? -1 : 0; });
+  }
+
+  // Replaces earlier samples; the visitor's own entries stay.
   function loadSample() {
     var d = new Date();
     var ym = d.getFullYear() + "-" + pad(d.getMonth() + 1, 2) + "-";
     var day = function (n) { return ym + pad(Math.min(n, d.getDate()), 2); };
-    records = [];
+    records = records.filter(function (r) { return !r.sample; });
+    keepSamples = false;
     var sample = [
       ["income", 0, "cash", "18600", 1, "門市咖啡豆銷售"],
       ["expense", 1, "bank", "25000", 1, "店面租金"],
@@ -264,18 +321,18 @@
       ["expense", 6, "card", "2100", 10, "客戶餐敘"],
       ["income", 2, "bank", "35", 12, "活存利息"],
     ];
-    sample.forEach(function (s) { add(s[0], s[1], s[2], s[3], day(s[4]), s[5]); });
-    records.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    sample.forEach(function (s) { add(s[0], s[1], s[2], s[3], day(s[4]), s[5], true); });
     renumber();
     reportMonth = ym.slice(0, 7);
     msgEl.textContent = "";
     renderAll();
-    document.getElementById("list").prepend(el("p", "note", "已載入咖啡工作室本月的 " + records.length + " 筆範例（取代原本的紀錄）。到「傳票」「損益表」看看結果。"));
+    document.getElementById("list").prepend(el("p", "note", "已載入咖啡工作室本月的 " + sample.length + " 筆範例，不佔 20 筆額度。到「傳票」「損益表」看看結果；不需要時按「清除範例」。"));
   }
 
   // Numbers follow date order within each month, like posting in date order.
   function renumber() {
     var seq = {};
+    records.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }); // stable
     records.forEach(function (r) {
       var key = r.date.slice(0, 4) + r.date.slice(5, 7);
       seq[key] = (seq[key] || 0) + 1;
@@ -284,7 +341,13 @@
     });
   }
 
+  document.getElementById("clear-sample").addEventListener("click", function () {
+    removeSamples();
+    renderAll();
+  });
+
   document.getElementById("clear").addEventListener("click", function () {
+    keepSamples = false;
     records = [];
     reportMonth = null;
     msgEl.textContent = "";
@@ -299,7 +362,7 @@
       return;
     }
     var list = el("div", "vouchers");
-    records.slice().reverse().forEach(function (r) {
+    byNumberDesc().forEach(function (r) {
       var v = el("article", "voucher" + (r.voided ? " void" : ""));
       v.setAttribute("aria-label", "傳票 " + r.entryNo);
       var head = el("div", "vhead");

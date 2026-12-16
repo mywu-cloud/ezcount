@@ -129,6 +129,7 @@ h3 { margin: 0 0 6px; font-size: 18px; }
 .app .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
 .app .btn-secondary { color: var(--primary); }
 .msg { margin: 0; min-height: 1.6em; font-size: 15px; color: var(--ink-2); }
+.panel-actions [hidden] { display: none; }
 .panel-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .btn-link { background: none; border: 0; color: var(--primary) !important; text-decoration: underline; }
 .btn-secondary { cursor: pointer; }
@@ -144,6 +145,11 @@ h3 { margin: 0 0 6px; font-size: 18px; }
 #list { overflow-x: auto; }
 .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 14px; }
 .badge { display: inline-block; font-size: 13px; padding: 2px 8px; border-radius: 999px; background: var(--ground); color: var(--muted); text-decoration: none; }
+.badge.sample { margin-left: 8px; background: var(--warn-tint); color: var(--warn-ink); font-family: inherit; }
+.ask { display: grid; gap: 8px; padding: 12px; border-radius: 8px; background: var(--warn-tint); color: var(--warn-ink); }
+.ask p { margin: 0; }
+.ask-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-actions .btn { border: 1px solid var(--border-strong); font: inherit; font-weight: 700; }
 .badge.ok { background: var(--primary-tint); color: var(--primary-hover); }
 .vouchers { display: grid; gap: 16px; }
 .voucher { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
