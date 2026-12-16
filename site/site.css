@@ -121,6 +121,9 @@ h3 { margin: 0 0 6px; font-size: 18px; }
 .fields label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
 .fields input, .month select { min-height: 44px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); font-size: 16px; }
 .save { min-height: 48px; font-size: 17px; border: 0; }
+.app .btn-primary { color: #FFFFFF; }
+.app .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.app .btn-secondary { color: var(--primary); }
 .msg { margin: 0; min-height: 1.6em; font-size: 15px; color: var(--ink-2); }
 .panel-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .btn-link { background: none; border: 0; color: var(--primary) !important; text-decoration: underline; }
