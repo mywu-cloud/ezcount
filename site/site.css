@@ -6,6 +6,7 @@
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+#app { scroll-margin-top: 96px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body { margin: 0; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; color: var(--ink); background: var(--ground); font-size: 16px; line-height: 1.6; }
 a { color: var(--primary); }
@@ -94,6 +95,9 @@ h3 { margin: 0 0 6px; font-size: 18px; }
 .demo-intro { max-width: 46em; margin-bottom: 24px; }
 .demo-intro p { color: var(--ink-2); margin: 0; }
 .demo-fine { margin-top: 16px; }
+.demo-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
+.demo-cta .fine { margin: 0; }
+.demo-cta .btn { cursor: pointer; font: inherit; font-weight: 700; }
 .app { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 .app button, .app select, .app input { font: inherit; color: var(--ink); }
 .app button { cursor: pointer; }

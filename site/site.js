@@ -237,7 +237,15 @@
     );
   }
 
-  document.getElementById("sample").addEventListener("click", function () {
+  document.getElementById("sample-top").addEventListener("click", function () {
+    loadSample();
+    select(document.getElementById("tab-list"));
+    app.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    document.getElementById("tab-list").focus({ preventScroll: true });
+  });
+  document.getElementById("sample").addEventListener("click", loadSample);
+
+  function loadSample() {
     var d = new Date();
     var ym = d.getFullYear() + "-" + pad(d.getMonth() + 1, 2) + "-";
     var day = function (n) { return ym + pad(Math.min(n, d.getDate()), 2); };
@@ -263,7 +271,7 @@
     msgEl.textContent = "";
     renderAll();
     document.getElementById("list").prepend(el("p", "note", "已載入咖啡工作室本月的 " + records.length + " 筆範例（取代原本的紀錄）。到「傳票」「損益表」看看結果。"));
-  });
+  }
 
   // Numbers follow date order within each month, like posting in date order.
   function renumber() {
